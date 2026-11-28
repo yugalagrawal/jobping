@@ -1,0 +1,29 @@
+name: Send daily job emails
+on:
+  schedule:
+    - cron: "0 * * * *"   # every hour, on the hour; each person is emailed at the hour they chose (IST)
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Send to everyone now, ignoring chosen times"
+        type: boolean
+        default: false
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency: digest        # never run two at once, so nobody is emailed twice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/digest.mts ${{ inputs.all && '--all' || '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}

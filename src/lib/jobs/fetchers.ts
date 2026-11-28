@@ -1,0 +1,171 @@
+import { COMPANIES } from "./companies.ts";
+import type { Job } from "./types";
+
+const UA = { "User-Agent": "Mozilla/5.0 (compatible; JobPingBot/1.0)" };
+
+async function getJson<T>(url: string, tries = 2): Promise<T> {
+  let err: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`${res.status} ${url}`);
+      return (await res.json()) as T;
+    } catch (e) {
+      err = e;
+    }
+  }
+  throw err;
+}
+
+async function getText(url: string): Promise<string> {
+  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return res.text();
+}
+
+const decode = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[|\]\]>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+
+const REMOTE_RE = /remote|anywhere|worldwide|work from home|wfh/i;
+
+/** Remote roles are only useful from India when open worldwide / APAC / India. */
+export const OPEN_TO_INDIA = /india|bangalore|bengaluru|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|worldwide|anywhere|global|apac|asia/i;
+
+/** Remote counts only if open to India/worldwide, or plain "Remote" with no region attached. */
+const remoteOk = (loc: string) => {
+  const l = (loc || "").trim();
+  return REMOTE_RE.test(l) && (OPEN_TO_INDIA.test(l) || /^(fully |100% )?remote$/i.test(l));
+};
+
+// --- Company career pages ---------------------------------------------------
+async function careerPages(): Promise<Job[]> {
+  const batches = await Promise.allSettled(
+    COMPANIES.map(async (c): Promise<Job[]> => {
+      if (c.ats === "greenhouse") {
+        const d = await getJson<{ jobs: { id: number; title: string; location?: { name?: string }; absolute_url: string; updated_at?: string }[] }>(
+          `https://boards-api.greenhouse.io/v1/boards/${c.slug}/jobs`,
+        );
+        return d.jobs.map((j) => ({
+          id: `gh-${c.slug}-${j.id}`, source: "career_pages", company: c.name, title: j.title,
+          location: j.location?.name ?? "", url: j.absolute_url, remote: remoteOk(j.location?.name ?? ""), postedAt: j.updated_at,
+        }));
+      }
+      if (c.ats === "lever") {
+        const d = await getJson<{ id: string; text: string; categories?: { location?: string; commitment?: string }; hostedUrl: string; createdAt?: number; workplaceType?: string }[]>(
+          `https://api.lever.co/v0/postings/${c.slug}?mode=json`,
+        );
+        return d.map((j) => ({
+          id: `lv-${c.slug}-${j.id}`, source: "career_pages", company: c.name, title: j.text,
+          location: j.categories?.location ?? "", url: j.hostedUrl,
+          remote: remoteOk(j.categories?.location ?? "") || (j.workplaceType === "remote" && !j.categories?.location),
+          postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined,
+        }));
+      }
+      const d = await getJson<{ jobs: { id: string; title: string; location?: string; isRemote?: boolean; jobUrl: string; publishedAt?: string }[] }>(
+        `https://api.ashbyhq.com/posting-api/job-board/${c.slug}`,
+      );
+      return d.jobs.map((j) => ({
+        id: `ab-${c.slug}-${j.id}`, source: "career_pages", company: c.name, title: j.title,
+        location: `${j.location ?? ""}${j.isRemote ? " Remote" : ""}`.trim(), url: j.jobUrl,
+        remote: remoteOk(`${j.location ?? ""}${j.isRemote ? " Remote" : ""}`) || (!!j.isRemote && !j.location), postedAt: j.publishedAt,
+      }));
+    }),
+  );
+  return batches.flatMap((b) => (b.status === "fulfilled" ? b.value : []));
+}
+
+// --- Remote job boards ------------------------------------------------------
+async function remotive(): Promise<Job[]> {
+  const d = await getJson<{ jobs: { id: number; title: string; company_name: string; candidate_required_location: string; url: string; publication_date: string }[] }>(
+    "https://remotive.com/api/remote-jobs?limit=500",
+  );
+  return d.jobs
+    .filter((j) => OPEN_TO_INDIA.test(j.candidate_required_location || ""))
+    .map((j) => ({
+      id: `rm-${j.id}`, source: "remotive", company: j.company_name.trim(), title: j.title,
+      location: j.candidate_required_location || "Remote", url: j.url, remote: true, postedAt: j.publication_date,
+    }));
+}
+
+async function remoteok(): Promise<Job[]> {
+  const d = await getJson<{ id?: string; position?: string; company?: string; location?: string; url?: string; date?: string }[]>("https://remoteok.com/api");
+  return d
+    .filter((j) => j.position && j.url && (!j.location || OPEN_TO_INDIA.test(j.location)))
+    .map((j) => ({
+      id: `ro-${j.id}`, source: "remoteok", company: j.company ?? "", title: j.position!,
+      location: j.location || "Remote", url: j.url!, remote: true, postedAt: j.date,
+    }));
+}
+
+async function weworkremotely(): Promise<Job[]> {
+  const cats = ["remote-product-jobs", "remote-programming-jobs", "remote-design-jobs", "remote-marketing-jobs", "remote-sales-and-marketing-jobs", "remote-customer-support-jobs", "remote-devops-sysadmin-jobs", "remote-management-and-finance-jobs"];
+  const feeds = await Promise.allSettled(cats.map((c) => getText(`https://weworkremotely.com/categories/${c}.rss`)));
+  const out: Job[] = [];
+  for (const f of feeds) {
+    if (f.status !== "fulfilled") continue;
+    for (const m of f.value.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+      const block = m[1];
+      const tag = (t: string) => decode(block.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`))?.[1] ?? "");
+      const full = tag("title");
+      const i = full.indexOf(": ");
+      const company = i > 0 ? full.slice(0, i) : "";
+      const title = i > 0 ? full.slice(i + 2) : full;
+      const region = tag("region");
+      if (region && !OPEN_TO_INDIA.test(region)) continue;
+      out.push({ id: `ww-${tag("guid")}`, source: "weworkremotely", company, title, location: region || "Remote", url: tag("link"), remote: true, postedAt: tag("pubDate") ? new Date(tag("pubDate")).toISOString() : undefined });
+    }
+  }
+  return out;
+}
+
+async function himalayas(): Promise<Job[]> {
+  const out: Job[] = [];
+  for (let off = 0; off < 200; off += 20) {
+    const d = await getJson<{ jobs: { title: string; companyName: string; locationRestrictions?: string[]; applicationLink: string; guid: string; pubDate?: number }[] }>(
+      `https://himalayas.app/jobs/api?limit=20&offset=${off}`,
+    );
+    for (const j of d.jobs ?? []) {
+      const restr = (j.locationRestrictions ?? []).join(", ");
+      if (restr && !OPEN_TO_INDIA.test(restr)) continue;
+      out.push({ id: `hm-${j.guid}`, source: "himalayas", company: j.companyName, title: j.title, location: restr || "Worldwide", url: j.applicationLink, remote: true, postedAt: j.pubDate ? new Date(j.pubDate * 1000).toISOString() : undefined });
+    }
+  }
+  return out;
+}
+
+export const FETCHERS: Record<string, () => Promise<Job[]>> = {
+  career_pages: careerPages,
+  remotive,
+  remoteok,
+  weworkremotely,
+  himalayas,
+};
+
+/** Fetch every requested source in parallel. A failing source never breaks the others. */
+export async function fetchAll(sourceIds: string[]) {
+  const stats: Record<string, number | string> = {};
+  const results = await Promise.all(
+    sourceIds.map(async (id) => {
+      const fn = FETCHERS[id];
+      if (!fn) return [] as Job[];
+      try {
+        const jobs = await fn();
+        stats[id] = jobs.length;
+        return jobs;
+      } catch (e) {
+        stats[id] = `failed: ${(e as Error).message}`;
+        return [] as Job[];
+      }
+    }),
+  );
+  const map = new Map<string, Job>();
+  for (const j of results.flat()) if (j.url && j.title) map.set(j.id, j);
+  return { jobs: [...map.values()], stats };
+}

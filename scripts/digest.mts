@@ -1,0 +1,99 @@
+/**
+ * Hourly job matching + email delivery. Run by GitHub Actions (see .github/workflows/daily.yml).
+ * Fetches every needed source ONCE, then matches the pool against each user's preferences.
+ * Usage: npx tsx scripts/digest.mts [--dry]
+ */
+import { createClient } from "@supabase/supabase-js";
+import { fetchAll } from "../src/lib/jobs/fetchers.ts";
+import { jobMatches, rankJobs, type Prefs } from "../src/lib/jobs/match.ts";
+import { FREE_SOURCE_IDS } from "../src/lib/sources.ts";
+import { digestEmail, emailConfigured, emailProvider, sendEmail, unsubscribeUrl } from "../src/lib/email.ts";
+
+const dry = process.argv.includes("--dry");
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const LIMIT = { free: 10, premium: 30 } as const;
+
+const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false },
+});
+
+// Read in pages of 1000 so this keeps working beyond a thousand users.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function all<T>(table: string, select: string, filter?: (q: any) => any): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = db.from(table).select(select).range(from, from + 999);
+    if (filter) q = filter(q);
+    const { data, error } = await q;
+    if (error) throw error;
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+type PrefsRow = Prefs & { user_id: string; delivery_hour: number; email_digest: boolean };
+type Row = PrefsRow & { email: string | null; name: string; plan: "free" | "premium" };
+
+const force = process.argv.includes("--all"); // manual run: ignore each person's chosen time
+const istHour = new Date(Date.now() + 5.5 * 3_600_000).getUTCHours(); // current hour in India
+const [prefRows, profs] = await Promise.all([
+  all<PrefsRow>("preferences", "*", (q) => q.eq("active", true).eq("email_digest", true)),
+  all<{ id: string; plan: "free" | "premium"; email: string | null; full_name: string | null }>("profiles", "id, plan, email, full_name"),
+]);
+const profOf = new Map(profs.map((p) => [p.id, p]));
+const rows: Row[] = prefRows
+  .filter((p) => force || p.delivery_hour === istHour)
+  .map((p) => {
+    const pr = profOf.get(p.user_id);
+    return { ...p, email: pr?.email ?? null, name: pr?.full_name ?? "", plan: pr?.plan ?? "free" };
+  });
+
+// Enforce plan limits on sources, whatever is stored in preferences.
+for (const r of rows) {
+  if (r.plan !== "premium") r.sources = r.sources.filter((s) => FREE_SOURCE_IDS.includes(s));
+}
+
+console.log(`${prefRows.length} users with daily email on; ${rows.length} due ${force ? "(manual run, all)" : `at ${istHour}:00 IST`}`);
+if (!rows.length) process.exit(0);
+
+const configured = emailConfigured();
+if (!configured && !dry) console.warn("Email is NOT configured (set SMTP_USER + SMTP_PASS, or RESEND_API_KEY + EMAIL_FROM). Nothing will be sent or recorded.");
+else if (!dry) console.log(`sending through: ${emailProvider()}`);
+
+const needed = [...new Set(rows.flatMap((r) => r.sources))];
+const { jobs, stats } = await fetchAll(needed);
+console.log(`fetched ${jobs.length} jobs`, stats);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let sent = 0, failed = 0;
+for (const r of rows) {
+  const { data: seen } = await db.from("matches").select("job_id").eq("user_id", r.user_id);
+  const seenIds = new Set((seen ?? []).map((m) => m.job_id));
+  const fresh = rankJobs(jobs.filter((j) => !seenIds.has(j.id) && jobMatches(j, r)), r).slice(0, LIMIT[r.plan]);
+  if (!fresh.length) continue;
+  console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new`);
+  if (dry || !configured || !r.email) continue; // not recorded, so they are sent once email works
+
+  const unsub = unsubscribeUrl(SITE, r.user_id);
+  const mail = digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: r.titles.slice(0, 2).join(" / ") || "matching" });
+  try {
+    await sendEmail({ to: r.email, ...mail, unsubscribeUrl: unsub });
+  } catch (e) {
+    failed++;
+    console.error(`email failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
+    continue; // not recorded, so tomorrow's run tries these jobs again
+  }
+  await db.from("jobs").upsert(
+    fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
+    { onConflict: "id" },
+  );
+  await db.from("matches").upsert(fresh.map((j) => ({ user_id: r.user_id, job_id: j.id, notified_at: new Date().toISOString() })), { onConflict: "user_id,job_id", ignoreDuplicates: true });
+  sent++;
+  await sleep(600); // stay under the email provider's rate limit
+}
+
+if (!dry) {
+  const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  await db.from("jobs").delete().lt("first_seen", cutoff); // matches cascade
+}
+console.log(`done: ${sent} emails sent, ${failed} failed`);
