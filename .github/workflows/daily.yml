@@ -4,6 +4,10 @@ on:
     - cron: "0 * * * *"   # every hour, on the hour; each person is emailed at the hour they chose (IST)
   workflow_dispatch:
     inputs:
+      test_email:
+        description: "Send one sample email to this address to check the setup (optional)"
+        type: string
+        default: ""
       all:
         description: "Send to everyone now, ignoring chosen times"
         type: boolean
@@ -18,6 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Send a test email
+        if: inputs.test_email != ''
+        run: npx tsx scripts/test-email.mts
+        env:
+          TEST_EMAIL: ${{ inputs.test_email }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
       - run: npx tsx scripts/digest.mts ${{ inputs.all && '--all' || '' }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
