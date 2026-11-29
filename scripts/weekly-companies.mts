@@ -4,7 +4,7 @@ import { fetchAll } from "../src/lib/jobs/fetchers.ts";
 import { COMPANIES_TOP100 } from "../src/data/companies.ts";
 
 const { jobs } = await fetchAll(["career_pages"]);
-const prefix = { greenhouse: "gh", lever: "lv", ashby: "ab" } as const;
+const prefix = { greenhouse: "gh", lever: "lv", ashby: "ab", smartrecruiters: "sr" } as const;
 const counts: Record<string, number> = {};
 for (const c of COMPANIES_TOP100) {
   if (!c.ats) continue;

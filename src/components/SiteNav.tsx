@@ -17,7 +17,6 @@ export async function SiteNav() {
           <Link href="/#how" className="hover:text-ink">How it works</Link>
           <Link href="/companies" className="hover:text-ink">Top 100 companies</Link>
           <Link href="/#sources" className="hover:text-ink">Sources</Link>
-          <Link href="/pricing" className="hover:text-ink">Pricing</Link>
         </nav>
         <div className="flex items-center gap-2">
           {signedIn ? (

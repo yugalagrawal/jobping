@@ -1,38 +1,103 @@
+<div align="center">
+
 # JobPing
 
-Daily job matches from company career pages and remote job boards, delivered to Telegram.
-Next.js 16 + Supabase + Resend (email) + GitHub Actions (hourly digest). Telegram alerts are on hold ("coming soon"); the bot code is kept but unused.
+**Set up your job search once. Get new matching jobs in your inbox every morning.**
 
-## Setup
-1. Create a free Supabase project. SQL Editor: run `supabase/schema.sql`.
-2. Copy `.env.example` to `.env.local` and fill in the values.
-3. Create a NEW Telegram bot with @BotFather. Put its token and username in `.env.local`.
-4. `npm install && npm run dev`
-5. Set the Telegram webhook once the site is deployed:
-   `curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" -d url=$SITE/api/telegram/webhook -d secret_token=$TELEGRAM_WEBHOOK_SECRET`
-6. Add the same secrets to the GitHub repo (Settings -> Secrets) for `.github/workflows/daily.yml`.
+Free, no app to install, no password to remember.
 
-## Email code login (important)
-Login uses a 6-digit email code. In Supabase: Authentication -> Emails -> Templates, edit **both** "Magic Link" and "Confirm signup" so the body contains `{{ .Token }}`, e.g.:
+[Live site](https://jobpingbyyugal.vercel.app) · [How it works](#how-it-works) · [Run it yourself](#run-it-yourself)
 
-    <h2>Your JobPing code</h2><p>Enter this code to continue: <b>{{ .Token }}</b></p>
+![Next.js](https://img.shields.io/badge/Next.js_16-000?logo=nextdotjs) ![React](https://img.shields.io/badge/React_19-149eca?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white) ![Tailwind](https://img.shields.io/badge/Tailwind_4-38bdf8?logo=tailwindcss&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-3ecf8e?logo=supabase&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088ff?logo=githubactions&logoColor=white)
 
-Also set Authentication -> Sign In / Providers -> Email -> **Email OTP length = 6** (default is 8) and OTP expiration 600s.
+![Top 100 companies page](docs/companies.png)
 
-Email sending: Gmail SMTP (app password) is a stop-gap with a ~500 emails/day cap. Authentication -> Rate Limits: emails/h = 100, min interval per user = 60s. Before real launch move to a transactional sender (Resend/SES with a verified domain) and enable CAPTCHA (Attack Protection).
+</div>
 
-## Top 100 companies
-`src/data/companies.ts` holds the list (exactly 100). Review it weekly, bump `LIST_REVIEWED`, push. `.github/workflows/weekly.yml` refreshes open-role counts every Monday.
+## Why I built it
 
-## Daily email
-- `scripts/digest.mts` runs every hour (`.github/workflows/daily.yml`). It emails each person at the hour they chose (IST), only if they have new matches.
-- Needs these secrets (GitHub Actions and your `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `JobPing <jobs@yourdomain.com>`), `NEXT_PUBLIC_SITE_URL`.
-- Free sender (no domain): a dedicated Gmail + app password. Run `bash scripts/setup-email.sh` (writes `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` to `.env.local`; add the same as GitHub secrets). ~500 emails/day cap.
-- Resend only emails arbitrary people after you verify a domain. Before that, `EMAIL_FROM="JobPing <onboarding@resend.dev>"` can email only the Resend account owner (good for testing).
-- Manual run: `npx tsx scripts/digest.mts --all` (everyone now) or `--dry` (no sending).
-- Database: run `supabase/migrations/002_email_digest.sql` (already part of `schema.sql`).
+Job hunting means opening ten tabs every day, re-typing the same search and skimming jobs you have already seen. JobPing does that loop for you. You tell it what you want once (titles, city or remote, years of experience, company type) and it emails only the **new** jobs that fit, at the hour you pick.
+
+It is a real product with real users, built end to end as a solo PM-who-codes project: product thinking, UX, data pipeline, email, auth and deployment, all at ₹0/month.
+
+## What it does
+
+- **Conversational onboarding.** A short, chat-like flow (name, titles, where, experience in years and months, email time). Nothing to read, defaults everywhere.
+- **Daily email at your hour.** Pick 8 AM or any hour (IST). Mail goes out only when there are new matches. One-click unsubscribe.
+- **Instant first results.** Finishing onboarding runs your search immediately and emails the first 25 matches, so day one is never empty.
+- **Honest matching.** Titles understand short forms (PM, SDE, SSE, TPM). Jobs are filtered by the years of experience **written in the job description**: a "7+ years" role is not shown to someone with 4. Too few results? It widens in steps (neighbouring seniority, related titles, other big cities) and always fills up to 25.
+- **One-tap portal searches.** For LinkedIn, Naukri, Indeed, Foundit, Glassdoor, Google Jobs, Wellfound and Instahyre, a button opens each with your search already filled in.
+- **Top 100 companies.** A filterable, weekly-refreshed list of strong employers in India and worldwide, with live open-role counts.
+- **Mobile first.** Designed for phones; no sideways scroll on any page.
 
 ## How it works
-- `src/lib/jobs/*`: fetchers for ATS boards + remote job boards, and the matching engine.
-- `scripts/digest.mts`: fetches each source once, matches against every user, sends Telegram digests.
-- `src/app/api/search-now`: instant first search so the dashboard is never empty.
+
+```mermaid
+flowchart LR
+  A[Company career pages<br/>Greenhouse · Lever · Ashby · SmartRecruiters] --> D
+  B[Remote boards<br/>Remotive · RemoteOK · We Work Remotely<br/>Himalayas · Working Nomads · Jobicy] --> D
+  D[Fetch ~12,000 jobs<br/>once per run] --> E[Match engine<br/>title · level · location · company · years]
+  E --> F[Rank + fill to 25]
+  F --> G[(Supabase<br/>matches)]
+  F --> H[Email via SMTP]
+```
+
+1. **Fetch.** A scheduled GitHub Actions job pulls every source once per run (about 12,000 open jobs in a few seconds). A failing source never breaks the others.
+2. **Match.** `src/lib/jobs/match.ts` checks title (with synonyms and plurals), seniority, work mode, location and company filters. Descriptions are read for the experience a role asks for.
+3. **Select.** `src/lib/jobs/select.ts` ranks by relevance and freshness, drops near-duplicates, and widens the net in tiers until there are 25.
+4. **Deliver.** `scripts/digest.mts` runs hourly and emails each person at their chosen hour. Matches are saved only after the email succeeds, so nobody misses a job or gets one twice.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| App | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4 |
+| Auth + data | Supabase: email OTP login, Postgres with row-level security |
+| Scheduling | GitHub Actions (hourly digest, weekly company refresh) |
+| Email | Nodemailer over SMTP, Resend as an alternative |
+| Hosting | Vercel |
+
+## Run it yourself
+
+```bash
+git clone https://github.com/yugalagrawal/jobping && cd jobping
+npm install
+cp .env.example .env.local   # fill in your values
+npm run dev
+```
+
+Leave the Supabase values empty to try the whole app in **demo mode** (fake data, sign in with code `123456`).
+
+For a real setup:
+
+1. Create a free Supabase project and run `supabase/schema.sql` in the SQL editor.
+2. In Supabase, set Email OTP length to 6 and put `{{ .Token }}` in the "Magic Link" and "Confirm signup" email templates.
+3. Choose an email sender: a dedicated Gmail with an app password (`bash scripts/setup-email.sh`, about 500 emails a day), or Resend with a verified domain.
+4. Add the same values as GitHub Actions secrets so `.github/workflows/daily.yml` can send the daily emails.
+
+Useful commands:
+
+```bash
+npx tsx scripts/digest.mts --dry   # see who would get what, send nothing
+npm run smoke                      # live smoke and security checks
+```
+
+## Project layout
+
+```
+src/app/            pages: landing, onboarding, dashboard, settings, companies, legal
+src/lib/jobs/       fetchers, match engine, selection, years-of-experience reader
+src/lib/email.ts    email templates and sending
+scripts/            hourly digest, weekly company refresh, setup helpers
+supabase/           schema and migrations
+```
+
+## Roadmap
+
+- Telegram alerts (code is in place, switched off for now)
+- A verified sending domain for higher email volume
+- Saved-job reminders and a weekly summary
+
+## Built by
+
+[Yugal Agarwal](https://www.linkedin.com/in/yugal11/), Product Manager who ships. [Portfolio](https://yugalagarwal.vercel.app/)

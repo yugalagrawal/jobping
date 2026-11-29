@@ -1,17 +1,19 @@
-/** Normalises a phone number. Accepts Indian mobiles (10 digits starting 6-9, optional +91/0) or international numbers. */
-export function normalizePhone(raw: string): { ok: true; value: string } | { ok: false; error: string } {
-  const cleaned = raw.trim().replace(/[\s().-]/g, "");
-  if (!cleaned) return { ok: false, error: "Enter a phone number." };
-  if (!/^\+?\d+$/.test(cleaned)) return { ok: false, error: "Use digits only, with an optional + at the start." };
-  const digits = cleaned.replace(/^\+/, "");
+/** Indian mobile numbers only: exactly 10 digits, starting with 6, 7, 8 or 9. Stored as +91XXXXXXXXXX. */
+export function digitsOnly(raw: string) {
+  let d = raw.replace(/\D/g, "");
+  if (d.length > 10) d = d.replace(/^(?:91|0)/, ""); // a pasted +91 or leading 0 is not part of the 10 digits
+  return d.slice(0, 10);
+}
 
-  if (!cleaned.startsWith("+")) {
-    const local = digits.replace(/^(0|91)(?=\d{10}$)/, "");
-    if (/^[6-9]\d{9}$/.test(local)) return { ok: true, value: `+91${local}` };
-    return { ok: false, error: "Enter a 10-digit mobile number, or include your country code (e.g. +1…)." };
-  }
-  if (digits.startsWith("91")) {
-    return /^91[6-9]\d{9}$/.test(digits) ? { ok: true, value: `+${digits}` } : { ok: false, error: "That Indian number doesn't look right. It should have 10 digits after +91." };
-  }
-  return digits.length >= 8 && digits.length <= 15 ? { ok: true, value: `+${digits}` } : { ok: false, error: "That number looks too short or too long." };
+/** Shows a stored +91 number as the plain 10 digits people type. */
+export function displayPhone(stored: string) {
+  return stored.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").slice(0, 10);
+}
+
+export function normalizePhone(raw: string): { ok: true; value: string } | { ok: false; error: string } {
+  const d = digitsOnly(raw);
+  if (d.length === 0) return { ok: false, error: "Enter your 10-digit mobile number." };
+  if (d.length < 10) return { ok: false, error: `That's ${d.length} digits. We need 10.` };
+  if (!/^[6-9]/.test(d)) return { ok: false, error: "Indian mobile numbers start with 6, 7, 8 or 9." };
+  return { ok: true, value: `+91${d}` };
 }

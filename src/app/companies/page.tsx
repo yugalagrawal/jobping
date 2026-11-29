@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { RefreshCw } from "lucide-react";
 import { CompaniesExplorer } from "@/components/CompaniesExplorer";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -21,18 +22,24 @@ export default function Companies() {
   return (
     <>
       <SiteNav />
-      <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
-        <div className="mb-8 space-y-3">
+      <header className="hero-glow border-b border-line">
+        <div className="mx-auto max-w-6xl px-4 pb-12 pt-14 text-center sm:px-6 sm:pt-20">
           <span className="badge"><RefreshCw size={12} /> Updated every week · Week of {weekOf(LIST_REVIEWED)}</span>
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Top 100 companies to apply to</h1>
-          <p className="max-w-2xl text-lg leading-relaxed text-ink-2">
-            Hand-picked companies in India and worldwide that pay well, hire often, or are known for a healthy work culture. Filter by type, size and revenue to find where you&apos;d fit.
+          <h1 className="mt-5 text-4xl font-extrabold tracking-tight sm:text-6xl">
+            Top 100 companies <span className="gradient-text">to apply to</span>
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-ink-2">
+            Great pay, good work-life balance and real hiring. Hand-picked in India and worldwide, so you know where to apply first.
           </p>
         </div>
-        <CompaniesExplorer companies={COMPANIES_TOP100} counts={openRoles.counts} />
-        <p className="mt-10 text-center text-xs leading-relaxed text-ink-3">
-          Our picks, based on public information. Team size and revenue are approximate bands, and pay and culture vary by team and role.
-          Check recent reviews and the job itself before applying. Open-role counts refresh weekly.
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <Suspense fallback={<div className="h-96" />}>
+          <CompaniesExplorer companies={COMPANIES_TOP100} counts={openRoles.counts} />
+        </Suspense>
+        <p className="mx-auto mt-14 max-w-2xl text-center text-xs leading-relaxed text-ink-3">
+          Our picks, based on public information. Team size is an approximate range, and pay and culture vary by team and role.
+          Check recent reviews and the job itself before applying. Open-job counts refresh weekly.
         </p>
       </main>
       <SiteFooter />

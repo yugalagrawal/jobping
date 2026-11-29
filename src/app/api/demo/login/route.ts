@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE() {
   const res = NextResponse.json({ ok: true });
-  for (const c of ["jp_demo", "jp_demo_email", "jp_demo_onboarded"]) res.cookies.delete(c);
+  for (const c of ["jp_demo", "jp_demo_email", "jp_demo_onboarded", "jp_demo_name"]) res.cookies.delete(c);
   return res;
 }

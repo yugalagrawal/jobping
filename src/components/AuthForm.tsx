@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const DEMO = !process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -102,8 +102,8 @@ function Form() {
     return (
       <>
         <button type="button" onClick={() => { setStep("email"); setError(""); }} className="mb-4 inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink"><ArrowLeft size={15} /> Change email</button>
-        <h1 className="text-3xl font-extrabold tracking-tight">Enter your code</h1>
-        <p className="mt-2 text-ink-2">We sent a 6-digit code to <b className="text-ink">{email}</b>. It can take a minute to arrive.</p>
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Check your inbox 📬</h1>
+        <p className="mt-3 text-lg text-ink-2">Enter the 6-digit code we sent to <b className="text-ink">{email}</b>.</p>
         {DEMO && <p className="mt-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Demo mode: no email is sent. Use the code <b>123456</b>.</p>}
         <div className="mt-6 flex justify-between gap-2" onPaste={(e) => { e.preventDefault(); setDigit(0, e.clipboardData.getData("text")); }}>
           {digits.map((d, i) => (
@@ -118,7 +118,7 @@ function Form() {
           ))}
         </div>
         {error && <p role="alert" className="mt-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-bad">{error}</p>}
-        <button className="btn btn-primary mt-6 w-full" disabled={busy || digits.some((d) => !d)} onClick={() => verify(digits.join(""))}>{busy ? "Checking…" : "Verify and continue"}</button>
+        <button className="btn btn-primary mt-6 w-full" disabled={busy || digits.some((d) => !d)} onClick={() => verify(digits.join(""))}>{busy ? "Checking…" : "Let's go"}</button>
         <p className="mt-5 text-center text-sm text-ink-2">
           Didn&apos;t get it?{" "}
           {wait > 0 ? <span className="text-ink-3">Resend in {wait}s</span> : <button type="button" className="font-semibold text-brand" onClick={() => sendCode()}>Send a new code</button>}
@@ -130,8 +130,8 @@ function Form() {
 
   return (
     <>
-      <h1 className="text-3xl font-extrabold tracking-tight">Log in or sign up</h1>
-      <p className="mt-2 text-ink-2">Enter your email and we&apos;ll send you a code. No password needed.</p>
+      <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Enter your email.<br /><span className="gradient-text">Get jobs.</span></h1>
+      <p className="mt-3 text-lg text-ink-2">That&apos;s it. Your first matches are on the way.</p>
       {DEMO && <p className="mt-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Demo mode: any email works, and the code is <b>123456</b>.</p>}
       {google && (
         <>
@@ -145,7 +145,7 @@ function Form() {
           <input id="email" className="input" type="email" required autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         {error && <p role="alert" className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-bad">{error}</p>}
-        <button className="btn btn-primary w-full" disabled={busy}><Mail size={17} />{busy ? "Sending…" : "Send me a code"}</button>
+        <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Get my jobs"} <ArrowRight size={18} /></button>
       </form>
       <p className="mt-5 text-center text-xs text-ink-3">By continuing you agree to our <Link className="underline" href="/terms">Terms</Link> and <Link className="underline" href="/privacy">Privacy Policy</Link>.</p>
     </>

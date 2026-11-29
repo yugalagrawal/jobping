@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { normalizePhone } from "@/lib/phone";
+import { digitsOnly, displayPhone, normalizePhone } from "@/lib/phone";
 
 export interface ProfileValue { full_name: string; phone: string; job_title: string; notice_period: string; search_urgency: string }
 
@@ -11,7 +11,7 @@ const URGENCY = [["active", "Actively looking"], ["open", "Open to the right off
 
 export function ProfileForm({ userId, initial, onDone, submitLabel, demo }: { userId: string; initial: ProfileValue; onDone?: () => void; submitLabel: string; demo?: boolean }) {
   const router = useRouter();
-  const [v, setV] = useState<ProfileValue>(initial);
+  const [v, setV] = useState<ProfileValue>({ ...initial, phone: displayPhone(initial.phone) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -38,7 +38,7 @@ export function ProfileForm({ userId, initial, onDone, submitLabel, demo }: { us
       if (error) { setBusy(false); return setError({ form: "Could not save. Please try again." }); }
     }
     setBusy(false); setSaved(true);
-    set("phone", phone.value);
+    set("phone", displayPhone(phone.value));
     if (onDone) onDone(); else router.refresh();
   }
 
@@ -52,7 +52,7 @@ export function ProfileForm({ userId, initial, onDone, submitLabel, demo }: { us
 
       <div className="space-y-1.5">
         <label className="label" htmlFor="phone">Phone number</label>
-        <input id="phone" className="input" type="tel" autoComplete="tel" inputMode="tel" placeholder="e.g. 98765 43210" value={v.phone} onChange={(e) => set("phone", e.target.value)} aria-invalid={!!error.phone} />
+        <input id="phone" className="input" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={v.phone} onChange={(e) => set("phone", digitsOnly(e.target.value))} aria-invalid={!!error.phone} />
         <p className="hint">Please enter a working number. This is how recruiters will reach you, and we never share it without your permission.</p>
         {error.phone && <p role="alert" className="text-sm text-bad">{error.phone}</p>}
       </div>

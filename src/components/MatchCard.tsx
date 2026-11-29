@@ -1,8 +1,10 @@
 "use client";
-import { Bookmark, ExternalLink, EyeOff, MapPin } from "lucide-react";
+import { Bookmark, ExternalLink, EyeOff, Home, MapPin } from "lucide-react";
 import { useState } from "react";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { createClient } from "@/lib/supabase/client";
 import { SOURCE_LABEL } from "@/lib/sources";
+import { isFresh } from "@/lib/time";
 
 export interface MatchRow {
   job_id: string; status: string; created_at: string;
@@ -14,32 +16,40 @@ const ago = (iso: string) => {
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
 };
 
-export function MatchCard({ m, userId }: { m: MatchRow; userId: string }) {
+export function MatchCard({ m, userId, index = 0 }: { m: MatchRow; userId: string; index?: number }) {
   const [status, setStatus] = useState(m.status);
   const j = m.jobs;
+  const isNew = isFresh(m.created_at) && status === "new";
   async function set(s: string) {
     setStatus(s);
     await createClient().from("matches").update({ status: s }).eq("user_id", userId).eq("job_id", m.job_id);
   }
   if (status === "dismissed") return null;
+  const saved = status === "saved";
   return (
-    <article className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <h3 className="text-[17px] font-bold leading-snug">{j.title}</h3>
-        <p className="mt-0.5 text-ink-2">{j.company}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-3">
-          <span className="inline-flex items-center gap-1"><MapPin size={14} />{(j.location || (j.remote ? "Remote" : "—")).slice(0, 60)}</span>
-          <span>{SOURCE_LABEL[j.source] ?? j.source}</span>
-          <span>Found {ago(m.created_at)}</span>
-          {status === "saved" && <span className="badge">Saved</span>}
-        </p>
+    <article className="company-card rounded-2xl border border-line bg-surface p-4 shadow-sm transition-all duration-200 hover:border-brand/40 hover:shadow-[var(--shadow)] sm:p-5" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
+      <div className="flex items-start gap-3.5">
+        <CompanyLogo name={j.company} size={52} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-[17px] font-bold leading-snug sm:text-[18px]">{j.title}</h3>
+            <button className={`-mr-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${saved ? "bg-brand-soft text-brand" : "text-ink-3 hover:bg-surface-2"}`} aria-label={saved ? "Remove from saved" : "Save for later"} aria-pressed={saved} onClick={() => set(saved ? "new" : "saved")}>
+              <Bookmark size={19} fill={saved ? "currentColor" : "none"} />
+            </button>
+          </div>
+          <p className="text-[15px] text-ink-2">{j.company}</p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+            {isNew && <span className="rounded-full bg-ok-soft px-2.5 py-1 font-bold text-ok">✨ New</span>}
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-medium text-ink-2"><MapPin size={12} />{(j.location || (j.remote ? "Remote" : "India")).slice(0, 38)}</span>
+            {j.remote && <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-medium text-ink-2"><Home size={12} />Remote</span>}
+            <span className="rounded-full bg-surface-2 px-2.5 py-1 font-medium text-ink-3">{SOURCE_LABEL[j.source] ?? j.source}</span>
+            {!isNew && <span className="px-1 text-ink-3">Found {ago(m.created_at)}</span>}
+          </div>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <button className="btn btn-ghost btn-sm !px-3" aria-label={status === "saved" ? "Unsave" : "Save"} onClick={() => set(status === "saved" ? "new" : "saved")} data-on={status === "saved"}>
-          <Bookmark size={16} fill={status === "saved" ? "currentColor" : "none"} />
-        </button>
-        <button className="btn btn-ghost btn-sm !px-3" aria-label="Hide" onClick={() => set("dismissed")}><EyeOff size={16} /></button>
-        <a className="btn btn-primary btn-sm" href={j.url} target="_blank" rel="noopener noreferrer">Apply <ExternalLink size={14} /></a>
+      <div className="mt-4 flex items-center gap-2.5">
+        <a className="btn btn-primary h-11 flex-1 sm:flex-none sm:px-7" href={j.url} target="_blank" rel="noopener noreferrer">Apply now <ExternalLink size={15} /></a>
+        <button className="btn btn-ghost h-11 !px-4 text-ink-2" aria-label="Not interested, hide this job" onClick={() => set("dismissed")}><EyeOff size={17} /><span className="hidden sm:inline">Not for me</span></button>
       </div>
     </article>
   );

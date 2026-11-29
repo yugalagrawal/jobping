@@ -19,6 +19,7 @@ export const DEMO_PREFS = {
   work_modes: ["remote", "hybrid"],
   levels: ["mid", "senior"],
   experience_years: 4 as number | null,
+  experience_months: 0,
   company_types: [] as string[],
   company_sizes: [] as string[],
   delivery_hour: 8,

@@ -16,7 +16,6 @@ export function SiteFooter() {
           <Link className="block text-ink-2 hover:text-ink" href="/#how">How it works</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/companies">Top 100 companies</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/#sources">Sources</Link>
-          <Link className="block text-ink-2 hover:text-ink" href="/pricing">Pricing</Link>
         </div>
         <div className="space-y-2 text-sm">
           <p className="font-semibold">Legal</p>
@@ -24,8 +23,12 @@ export function SiteFooter() {
           <Link className="block text-ink-2 hover:text-ink" href="/terms">Terms of use</Link>
         </div>
       </div>
-      <div className="border-t border-line py-5 text-center text-xs text-ink-3">
-        © JobPing. We link to jobs on their original sites; apply there.
+      <div className="space-y-1.5 border-t border-line py-6 text-center text-sm text-ink-3">
+        <p>
+          Created &amp; managed by{" "}
+          <a href="https://www.linkedin.com/in/yugal11/" target="_blank" rel="noopener noreferrer" className="font-semibold text-ink-2 underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">Yugal Agarwal</a>
+        </p>
+        <p className="text-xs">© JobPing. We link to jobs on their original sites; apply there.</p>
       </div>
     </footer>
   );

@@ -1,4 +1,4 @@
-export type Ats = "greenhouse" | "lever" | "ashby";
+export type Ats = "greenhouse" | "lever" | "ashby" | "smartrecruiters";
 
 /** Companies whose public job boards we read. All slugs verified to resolve. */
 export const COMPANIES: { name: string; ats: Ats; slug: string }[] = [
@@ -6,7 +6,11 @@ export const COMPANIES: { name: string; ats: Ats; slug: string }[] = [
   { name: "Meesho", ats: "lever", slug: "meesho" },
   { name: "CRED", ats: "lever", slug: "cred" },
   { name: "Zeta", ats: "lever", slug: "zeta" },
-  { name: "Freshworks", ats: "lever", slug: "freshworks" },
+  { name: "Freshworks", ats: "smartrecruiters", slug: "Freshworks" },
+  { name: "Swiggy", ats: "smartrecruiters", slug: "Swiggy" },
+  { name: "ServiceNow", ats: "smartrecruiters", slug: "ServiceNow" },
+  { name: "Experian", ats: "smartrecruiters", slug: "Experian" },
+  { name: "Bosch", ats: "smartrecruiters", slug: "BoschGroup" },
   { name: "Paytm", ats: "lever", slug: "paytm" },
   { name: "Groww", ats: "greenhouse", slug: "groww" },
   { name: "Porter", ats: "greenhouse", slug: "porter" },

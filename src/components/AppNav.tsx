@@ -5,7 +5,7 @@ import { Building2, LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { Logo } from "./Logo";
 import { createClient } from "@/lib/supabase/client";
 
-export function AppNav({ email, plan, demo }: { email: string; plan: string; demo?: boolean }) {
+export function AppNav({ email, demo }: { email: string; demo?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const link = (href: string, label: string, Icon: typeof Settings) => (
@@ -22,7 +22,7 @@ export function AppNav({ email, plan, demo }: { email: string; plan: string; dem
           {link("/companies", "Top companies", Building2)}
           {link("/settings", "Settings", Settings)}
           <span className="mx-2 hidden h-5 w-px bg-line md:block" />
-          <span className="hidden items-center gap-2 text-sm text-ink-3 md:flex">{email}{demo && <span className="badge badge-warn">Demo</span>}<span className={`badge ${plan === "premium" ? "badge-ok" : ""}`}>{plan === "premium" ? "Premium" : "Free"}</span></span>
+          <span className="hidden items-center gap-2 text-sm text-ink-3 md:flex">{email}{demo && <span className="badge badge-warn">Demo</span>}</span>
           <button
             className="ml-1 grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-surface-2"
             aria-label="Log out"

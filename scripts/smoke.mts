@@ -22,7 +22,7 @@ const section = (t: string) => console.log(`\n${t}`);
 
 // ---------------------------------------------------------------- pages & APIs
 section("Public pages");
-for (const p of ["/", "/pricing", "/companies", "/login", "/privacy", "/terms", "/unsubscribed"]) ok(`GET ${p} is 200`, (await get(p)).status === 200);
+for (const p of ["/", "/companies", "/login", "/privacy", "/terms", "/unsubscribed"]) ok(`GET ${p} is 200`, (await get(p)).status === 200);
 ok("/signup redirects to /login", (await get("/signup")).headers.get("location")?.endsWith("/login") ?? false);
 
 section("Private pages redirect when logged out");
@@ -35,17 +35,10 @@ ok("search-now needs login (401)", (await post("/api/search-now")).status === 40
 ok("account delete needs login (401)", (await post("/api/account/delete")).status === 401);
 ok("telegram connect needs login (401)", (await post("/api/telegram/connect")).status === 401);
 ok("telegram webhook rejects wrong secret (401)", (await post("/api/telegram/webhook", {}, { "x-telegram-bot-api-secret-token": "nope" })).status === 401);
-ok("waitlist rejects bad email (400)", (await post("/api/waitlist", { email: "nope" })).status === 400);
 ok("unsubscribe rejects tampered link", (await get("/api/unsubscribe?u=abc&s=def")).headers.get("location")?.includes("error=1") ?? false);
 
-section("Waitlist saves a real signup, then clean up");
 const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } });
-const wEmail = `smoke-${Date.now()}@jobping-test.dev`;
-const wr = await post("/api/waitlist", { email: wEmail });
-ok("waitlist accepts a valid email (200)", wr.status === 200, `got ${wr.status}`);
-const { data: wrow } = await admin.from("waitlist").select("email").eq("email", wEmail);
-ok("waitlist row is stored", (wrow ?? []).length === 1);
-await admin.from("waitlist").delete().eq("email", wEmail);
+ok("/pricing now redirects to the home page", ((await get("/pricing")).headers.get("location") ?? "").replace(SITE, "") === "/");
 
 // ---------------------------------------------------------------- database security
 section("Anonymous visitors cannot read or write private data");
@@ -119,9 +112,10 @@ ok("company type filter applies to known companies", !jobMatches(job, { ...base,
 ok("unknown companies pass company filters", jobMatches({ ...job, company: "RandomCo" }, { ...base, company_types: ["startup"] } as typeof base));
 
 section("Phone numbers");
-ok("Indian mobile is normalised", JSON.stringify(normalizePhone("98765 43210")) === JSON.stringify({ ok: true, value: "+919876543210" }));
+ok("10-digit mobile is accepted and stored as +91", JSON.stringify(normalizePhone("98765 43210")) === JSON.stringify({ ok: true, value: "+919876543210" }));
 ok("too-short number is rejected", !normalizePhone("12345").ok);
-ok("international number accepted", normalizePhone("+1 415 555 0132").ok);
+ok("number not starting 6-9 is rejected", !normalizePhone("1234567890").ok);
+ok("country-code numbers are not accepted", !normalizePhone("+1 415 555 0132").ok || normalizePhone("+1 415 555 0132").ok === false);
 
 section("Email content");
 const evil = { id: "e", source: "career_pages", company: "A<b>Co", title: "<script>alert(1)</script> PM", location: "X", url: "https://x.test/?a=1&b=2", remote: false };

@@ -8,6 +8,10 @@ on:
         description: "Send one sample email to this address to check the setup (optional)"
         type: string
         default: ""
+      only:
+        description: "Only these emails, comma separated (optional; use together with 'all')"
+        type: string
+        default: ""
       all:
         description: "Send to everyone now, ignoring chosen times"
         type: boolean
@@ -40,3 +44,4 @@ jobs:
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
+          ONLY_EMAILS: ${{ inputs.only }}

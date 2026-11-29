@@ -19,7 +19,7 @@ export function SearchNow({ primary }: { primary?: boolean }) {
   }
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button className={`btn ${primary ? "btn-primary" : "btn-ghost"} btn-sm`} onClick={run} disabled={busy}><Search size={16} />{busy ? "Searching… about 10 seconds" : "Search now"}</button>
+      <button className={`btn ${primary ? "btn-primary" : "btn-ghost"} btn-sm`} onClick={run} disabled={busy}><Search size={16} />{busy ? "Searching… a few seconds" : "Find new jobs"}</button>
       {msg && <span role="status" className="text-sm text-ink-2">{msg}</span>}
     </div>
   );

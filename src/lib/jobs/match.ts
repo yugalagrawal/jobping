@@ -10,6 +10,8 @@ export interface Prefs {
   company_types?: string[]; // startup | scaleup | mnc | enterprise (empty = any)
   company_sizes?: string[]; // <100 | 100-500 | 500-5k | 5k+ (empty = any)
   sources: string[];
+  experience_years?: number | null;
+  experience_months?: number | null;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#. ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -25,6 +27,13 @@ const SYNONYMS: [RegExp, string][] = [
   [/\bqa\b/, "quality assurance"],
   [/\bhr\b/, "human resources"],
   [/\bml\b/, "machine learning"],
+  [/\bsse\b/, "senior software engineer"],
+  [/\bsde ?(2|ii)\b/, "software engineer ii"],
+  [/\bsde ?(3|iii)\b/, "senior software engineer"],
+  [/\btpm\b/, "technical program manager"],
+  [/\bdba\b/, "database administrator"],
+  [/\bba\b/, "business analyst"],
+  [/\bem\b/, "engineering manager"],
 ];
 const expand = (s: string) => SYNONYMS.reduce((acc, [re, to]) => acc.replace(re, to), norm(s));
 
@@ -40,7 +49,7 @@ function titleMatches(jobTitle: string, wanted: string[]): boolean {
   if (wanted.length === 0) return true;
   const t = expand(jobTitle);
   return wanted.some((w) => {
-    const words = expand(w).split(" ").filter((x) => x.length > 1);
+    const words = expand(w).split(" ").filter((x) => x.length > 1).map((x) => (x.length > 3 && x.endsWith("s") && !x.endsWith("ss") ? x.slice(0, -1) : x)); // "engineers" finds "engineer"
     return words.length > 0 && words.every((word) => t.includes(word));
   });
 }
@@ -110,3 +119,43 @@ export function levelsForYears(years: number | null | undefined): string[] {
 export const LEVEL_LABEL: Record<string, string> = {
   junior: "Junior", mid: "Mid-level", senior: "Senior", lead: "Lead / Staff", executive: "Head / Director+",
 };
+
+/** Total full-time experience in years (e.g. 4 years 6 months = 4.5), or null if the person didn't say. */
+export function userYears(p: Pick<Prefs, "experience_years" | "experience_months">): number | null {
+  if (p.experience_years == null) return null;
+  return p.experience_years + (p.experience_months ?? 0) / 12;
+}
+
+/** A job asking for far more experience than the person has is skipped. Allows a two-year stretch. */
+export function yearsOk(job: Job, years: number | null): boolean {
+  if (years == null || job.minYears == null) return true;
+  return job.minYears <= years + 2;
+}
+
+/** Closely related job titles, used only to fill the list when the exact titles return too few jobs. */
+const RELATED: [RegExp, string[]][] = [
+  [/product manager|product owner/, ["product owner", "technical product manager", "associate product manager", "product lead", "group product manager", "program manager"]],
+  [/software engineer|developer|sde|sse/, ["software developer", "backend engineer", "frontend engineer", "full stack engineer", "fullstack engineer", "application engineer", "member of technical staff"]],
+  [/data engineer/, ["analytics engineer", "big data engineer", "etl developer", "data platform engineer", "machine learning engineer"]],
+  [/data scientist/, ["machine learning engineer", "applied scientist", "research scientist", "data analyst"]],
+  [/data analyst|business analyst/, ["business intelligence analyst", "bi analyst", "insights analyst", "product analyst", "data analyst", "business analyst", "analytics analyst"]],
+  [/designer|ux|ui/, ["product designer", "ux designer", "ui designer", "visual designer", "interaction designer"]],
+  [/marketing/, ["growth manager", "brand manager", "content marketing manager", "performance marketing manager", "digital marketing manager"]],
+  [/engineering manager/, ["software development manager", "head of engineering", "technical lead"]],
+  [/sales|account executive/, ["business development", "account manager", "sales executive", "customer success"]],
+  [/devops|sre/, ["site reliability engineer", "platform engineer", "cloud engineer", "infrastructure engineer"]],
+];
+
+export function relatedTitles(titles: string[]): string[] {
+  const out = new Set<string>();
+  for (const t of titles) {
+    const e = expand(t);
+    for (const [re, list] of RELATED) if (re.test(e)) list.forEach((x) => out.add(x));
+  }
+  return [...out].filter((x) => !titles.some((t) => expand(t) === x));
+}
+
+export const LEVEL_ORDER = ["junior", "mid", "senior", "lead", "executive"];
+
+/** Used only to widen a too-short list to other big Indian cities. */
+export const INDIA_CITIES = ["bangalore", "bengaluru", "mumbai", "delhi", "gurgaon", "gurugram", "noida", "hyderabad", "pune", "chennai", "kolkata", "ahmedabad", "india"];

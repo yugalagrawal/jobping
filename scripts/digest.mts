@@ -5,13 +5,14 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { fetchAll } from "../src/lib/jobs/fetchers.ts";
-import { jobMatches, rankJobs, type Prefs } from "../src/lib/jobs/match.ts";
+import type { Prefs } from "../src/lib/jobs/match.ts";
+import { selectJobs } from "../src/lib/jobs/select.ts";
 import { FREE_SOURCE_IDS } from "../src/lib/sources.ts";
 import { digestEmail, emailConfigured, emailProvider, sendEmail, unsubscribeUrl } from "../src/lib/email.ts";
 
 const dry = process.argv.includes("--dry");
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-const LIMIT = { free: 10, premium: 30 } as const;
+const LIMIT = { free: 25, premium: 40 } as const;
 
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
@@ -41,12 +42,14 @@ const [prefRows, profs] = await Promise.all([
   all<{ id: string; plan: "free" | "premium"; email: string | null; full_name: string | null }>("profiles", "id, plan, email, full_name"),
 ]);
 const profOf = new Map(profs.map((p) => [p.id, p]));
+const only = (process.env.ONLY_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean); // manual run for specific people
 const rows: Row[] = prefRows
   .filter((p) => force || p.delivery_hour === istHour)
   .map((p) => {
     const pr = profOf.get(p.user_id);
     return { ...p, email: pr?.email ?? null, name: pr?.full_name ?? "", plan: pr?.plan ?? "free" };
-  });
+  })
+  .filter((r) => !only.length || (r.email && only.includes(r.email.toLowerCase())));
 
 // Enforce plan limits on sources, whatever is stored in preferences.
 for (const r of rows) {
@@ -69,7 +72,7 @@ let sent = 0, failed = 0;
 for (const r of rows) {
   const { data: seen } = await db.from("matches").select("job_id").eq("user_id", r.user_id);
   const seenIds = new Set((seen ?? []).map((m) => m.job_id));
-  const fresh = rankJobs(jobs.filter((j) => !seenIds.has(j.id) && jobMatches(j, r)), r).slice(0, LIMIT[r.plan]);
+  const fresh = await selectJobs(jobs, r, { limit: LIMIT[r.plan], seen: seenIds });
   if (!fresh.length) continue;
   console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new`);
   if (dry || !configured || !r.email) continue; // not recorded, so they are sent once email works

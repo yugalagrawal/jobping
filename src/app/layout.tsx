@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: { title: "JobPing", description: "Your daily job matches, by email.", type: "website" },
 };
 
-export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fbfaf8" }, { media: "(prefers-color-scheme: dark)", color: "#0e1016" }] };
+export const viewport: Viewport = { themeColor: "#fbfaf8", colorScheme: "light" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

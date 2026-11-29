@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, BellRing, Building2, Globe2, ListFilter, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, BellRing, ChevronDown, Globe2, Link2, ListFilter, Mail, Radar, Zap } from "lucide-react";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SOURCES } from "@/lib/sources";
+import { HeroInbox } from "@/components/HeroInbox";
+import { LogoMarquee } from "@/components/LogoMarquee";
+import { AUTO_SOURCES, SEARCH_PORTALS } from "@/lib/sources";
 
 const STEPS = [
   { icon: ListFilter, title: "Tell us what you want", body: "Job titles, location, remote or office, seniority and the salary you expect. Two minutes, once." },
@@ -11,16 +13,15 @@ const STEPS = [
 ];
 
 const FAQ = [
-  { q: "Does JobPing apply to jobs for me?", a: "No. We find the jobs and send you the direct link. You apply on the company's own page, so you stay in control of what is sent in your name." },
-  { q: "Why not LinkedIn, Naukri or Indeed?", a: "Those sites do not allow automated collection of their listings. Instead we open them for you with your search already filled in, so you can check them in one tap." },
-  { q: "How much does it cost?", a: "The free plan covers daily matches from career pages and remote boards. Premium adds more sources and higher limits, and is coming soon." },
-  { q: "Can I get jobs on Telegram or WhatsApp?", a: "Telegram alerts are coming soon. For now your matches arrive by email, and you can also see them on your dashboard any time." },
-  { q: "What do you do with my data?", a: "Only what is needed to match jobs: your email and preferences. We never sell it, and you can delete your account and everything in it from Settings." },
+  { e: "🙋", q: "Do you apply to jobs for me?", a: "No. We find the jobs and send you the link. You apply yourself, so you decide what goes out in your name." },
+  { e: "🎯", q: "Which jobs will I get?", a: "Only the ones that match what you told us: your job title, city, remote or office, and experience. Nothing random." },
+  { e: "⏰", q: "When does my email come?", a: "Every day at the time you pick. If there's nothing new for you, we don't email you." },
+  { e: "🔗", q: "What about LinkedIn and Naukri?", a: "They don't let others copy their jobs. So we open their search for you, with your job and city already filled in." },
+  { e: "🆓", q: "Is it free?", a: "Yes. Start free, no card needed." },
+  { e: "🔒", q: "Is my data safe?", a: "We keep only your email and your job preferences. We never sell them, and you can delete everything from Settings any time." },
 ];
 
 export default function Home() {
-  const free = SOURCES.filter((s) => s.tier === "free");
-  const premium = SOURCES.filter((s) => s.tier === "premium");
   return (
     <>
       <SiteNav />
@@ -43,31 +44,7 @@ export default function Home() {
               <p className="mt-4 text-sm text-ink-3">Free to start. No credit card.</p>
             </div>
 
-            <div className="rise [animation-delay:120ms]" aria-hidden>
-              <div className="mx-auto w-full max-w-sm rounded-[28px] border border-line bg-surface p-3 shadow-[var(--shadow)]">
-                <div className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
-                  <span className="grid h-9 w-9 place-items-center rounded-full text-brand-ink" style={{ background: "linear-gradient(135deg,var(--brand),var(--brand-2))" }}><Mail size={16} /></span>
-                  <div><p className="text-sm font-semibold">JobPing</p><p className="text-xs text-ink-3">to you · today 8:00 AM</p></div>
-                </div>
-                <div className="space-y-3 p-3">
-                  <div className="rounded-2xl rounded-tl-md bg-surface-2 p-4 text-sm">
-                    <p className="font-semibold">3 new Product Manager jobs for you today</p>
-                    {[
-                      ["Senior Product Manager", "Meesho · Bangalore", "Career page"],
-                      ["Product Manager, Platform", "Bitwarden · Anywhere in the World", "We Work Remotely"],
-                      ["Group Product Manager", "Meesho · Bangalore", "Career page"],
-                    ].map(([t, c, s]) => (
-                      <div key={t + c} className="mt-3 border-t border-line pt-3">
-                        <p className="font-semibold">{t}</p>
-                        <p className="text-ink-2">{c}</p>
-                        <p className="mt-0.5 text-xs text-ink-3"><i>{s}</i> · <span className="text-brand underline">View &amp; apply</span></p>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-center text-xs text-ink-3">Example email</p>
-                </div>
-              </div>
-            </div>
+            <div className="rise [animation-delay:120ms]"><HeroInbox /></div>
           </div>
         </section>
 
@@ -87,40 +64,48 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="sources" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
-          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Where we look</h2>
-              <p className="mt-4 leading-relaxed text-ink-2">
-                We read the sources that publish jobs for people to find: company career pages and remote job boards. Fresh jobs, direct links, no reposted duplicates.
+        <section id="sources" className="scroll-mt-20 overflow-hidden py-20">
+          <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
+            <span className="badge badge-ok"><Radar size={13} /> Always searching</span>
+            <h2 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">We search the <span className="gradient-text">whole internet</span> for your next job</h2>
+            <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-ink-2">Company hiring pages, remote job boards and every big portal. Checked for you, every single day.</p>
+          </div>
+
+          <div className="mt-14">
+            <div className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-4 text-center">
+              <p className="inline-flex items-center gap-2.5 text-lg font-bold">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-ok-soft text-ok"><Zap size={16} /></span>
+                Auto results
               </p>
-              <p className="mt-4 flex items-start gap-2 text-sm text-ink-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" /> For LinkedIn, Naukri, Indeed, Wellfound and Instahyre we open a search already filled in with your preferences.</p>
+              <span className="text-ink-3">+</span>
+              <p className="inline-flex items-center gap-2.5 text-lg font-bold">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-soft text-brand"><Link2 size={16} /></span>
+                Search links
+              </p>
             </div>
-            <div className="card divide-y divide-line">
-              {[...free, ...premium].map((s) => (
-                <div key={s.id} className="flex items-start gap-4 p-4">
-                  <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2"><Building2 size={18} /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{s.name}</p>
-                    <p className="text-sm text-ink-2">{s.blurb}</p>
-                  </div>
-                  {s.tier === "free" ? <span className="badge badge-ok">Free</span> : <span className="badge badge-warn">Premium · soon</span>}
-                </div>
-              ))}
+            <div className="space-y-3">
+              <LogoMarquee items={AUTO_SOURCES} />
+              <LogoMarquee items={SEARCH_PORTALS} reverse seconds={34} />
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-          <h2 className="text-center text-3xl font-bold tracking-tight">Questions</h2>
-          <div className="mt-8 space-y-3">
-            {FAQ.map((f) => (
-              <details key={f.q} className="card group p-5 open:shadow-none">
-                <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
-                  {f.q}<span className="ml-4 text-ink-3 transition group-open:rotate-45">+</span>
-                </summary>
-                <p className="mt-3 leading-relaxed text-ink-2">{f.a}</p>
-              </details>
+        <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
+          <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">Quick answers</h2>
+          <div className="mt-10 grid items-start gap-3 md:grid-cols-2">
+            {[FAQ.slice(0, 3), FAQ.slice(3)].map((col, i) => (
+              <div key={i} className="space-y-3">
+                {col.map((f) => (
+                  <details key={f.q} className="faq card group transition-colors hover:border-brand/40 open:border-brand/40">
+                    <summary className="flex cursor-pointer list-none items-center gap-3.5 p-4 sm:p-5">
+                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-xl">{f.e}</span>
+                      <span className="flex-1 font-semibold leading-snug">{f.q}</span>
+                      <ChevronDown size={20} className="shrink-0 text-ink-3 transition-transform duration-200 group-open:rotate-180" />
+                    </summary>
+                    <p className="faq-answer px-5 pb-5 pl-[4.25rem] leading-relaxed text-ink-2 sm:pl-[4.6rem]">{f.a}</p>
+                  </details>
+                ))}
+              </div>
             ))}
           </div>
         </section>

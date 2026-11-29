@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --bg: #fbfaf8;
   --surface: #ffffff;
   --surface-2: #f4f2ee;
@@ -18,28 +19,6 @@
   --warn-soft: #fdf0d6;
   --bad: #b42318;
   --shadow: 0 1px 2px rgba(20, 22, 31, 0.05), 0 8px 24px rgba(20, 22, 31, 0.06);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1016;
-    --surface: #161922;
-    --surface-2: #1d212c;
-    --ink: #f1f2f6;
-    --ink-2: #b4b8c8;
-    --ink-3: #868ba0;
-    --line: #272b38;
-    --brand: #8b80ff;
-    --brand-2: #a89fff;
-    --brand-ink: #0e1016;
-    --brand-soft: #23214a;
-    --ok: #4ad4a6;
-    --ok-soft: #12332a;
-    --warn: #f2b556;
-    --warn-soft: #3a2c10;
-    --bad: #ff8b7e;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-  }
 }
 
 @theme inline {
@@ -72,6 +51,8 @@ body {
 }
 ::selection { background: var(--brand-soft); color: var(--ink); }
 
+/* Component styles live in a layer so Tailwind utilities (hidden, lg:hidden...) can override them. */
+@layer components {
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -121,6 +102,53 @@ body {
     radial-gradient(60% 50% at 20% 0%, color-mix(in srgb, var(--brand-2) 22%, transparent), transparent 70%),
     radial-gradient(50% 40% at 90% 10%, color-mix(in srgb, #d946ef 14%, transparent), transparent 70%);
 }
+}
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise 0.6s ease both; }
 @media (prefers-reduced-motion: reduce) { .rise { animation: none; } html { scroll-behavior: auto; } }
+
+/* Hero inbox illustration: generic placeholder rows that slide in one after another */
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 0%, color-mix(in srgb, var(--line) 70%, var(--surface)) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2.4s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+.inbox-row { animation-duration: 9s; animation-iteration-count: infinite; animation-timing-function: ease-out; animation-fill-mode: both; }
+.inbox-row-1 { animation-name: inbox-in-1; }
+.inbox-row-2 { animation-name: inbox-in-2; }
+.inbox-row-3 { animation-name: inbox-in-3; }
+@keyframes inbox-in-1 { 0% { opacity: 0; transform: translateY(-16px) scale(0.97); } 7%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes inbox-in-2 { 0%, 16% { opacity: 0; transform: translateY(-16px) scale(0.97); } 23%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@keyframes inbox-in-3 { 0%, 32% { opacity: 0; transform: translateY(-16px) scale(0.97); } 39%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .inbox-row, .skeleton { animation: none; opacity: 1; transform: none; } }
+
+/* Moving logo rows */
+.marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; width: max-content; animation: marquee var(--marquee-seconds, 38s) linear infinite; }
+.marquee[data-reverse] .marquee-track { animation-direction: reverse; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee-group { display: flex; gap: 12px; padding-right: 12px; list-style: none; margin: 0; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .marquee { -webkit-mask-image: none; mask-image: none; }
+  .marquee-track { animation: none; flex-wrap: wrap; width: auto; justify-content: center; }
+  .marquee-group[aria-hidden] { display: none; }
+  .marquee-group { flex-wrap: wrap; justify-content: center; }
+}
+
+/* FAQ: gentle reveal when an answer opens */
+.faq summary::-webkit-details-marker { display: none; }
+.faq[open] .faq-answer { animation: faq-in 0.25s ease both; }
+@keyframes faq-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .faq[open] .faq-answer { animation: none; } }
+
+/* Company cards fade up one after another */
+.company-card { animation: card-in 0.45s ease both; }
+@keyframes card-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .company-card { animation: none; } }
+
+/* Onboarding: each question slides in */
+.step-in { animation: step-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes step-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .step-in { animation: none; } }

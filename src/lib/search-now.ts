@@ -1,0 +1,75 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { digestEmail, emailConfigured, sendEmail, unsubscribeUrl } from "./email.ts";
+import { fetchAll } from "./jobs/fetchers.ts";
+import type { Prefs } from "./jobs/match.ts";
+import { selectJobs } from "./jobs/select.ts";
+import { FREE_SOURCE_IDS } from "./sources.ts";
+
+const COOLDOWN_MS = 60 * 60_000; // one instant search per hour
+const LIMIT = { free: 25, premium: 40 } as const;
+
+export interface FoundJob { id: string; title: string; company: string; location: string; url: string; source: string }
+export type SearchResult =
+  | { error: string; status: number }
+  | { found: number; scanned: number; jobs: FoundJob[]; emailed: boolean };
+
+/**
+ * Runs one person's search right now: finds their current matches, remembers them (so the daily email
+ * never repeats them) and, if asked, emails them straight away.
+ */
+export async function searchNow(
+  admin: SupabaseClient,
+  uid: string,
+  userEmail: string | null,
+  opts: { email: boolean; siteUrl: string; force?: boolean },
+): Promise<SearchResult> {
+  const [{ data: prefs }, { data: profile }] = await Promise.all([
+    admin.from("preferences").select("*").eq("user_id", uid).maybeSingle(),
+    admin.from("profiles").select("plan, full_name").eq("id", uid).maybeSingle(),
+  ]);
+  if (!prefs || prefs.titles.length === 0) return { error: "Add a job title in Settings first.", status: 400 };
+
+  if (!opts.force && prefs.last_search_at && Date.now() - new Date(prefs.last_search_at).getTime() < COOLDOWN_MS) {
+    return { error: "You searched a moment ago. Try again in a little while.", status: 429 };
+  }
+  await admin.from("preferences").update({ last_search_at: new Date().toISOString() }).eq("user_id", uid);
+
+  const plan = (profile?.plan ?? "free") as "free" | "premium";
+  const sources = plan === "premium" ? (prefs.sources as string[]) : (prefs.sources as string[]).filter((s) => FREE_SOURCE_IDS.includes(s));
+  const p: Prefs = { ...prefs, sources };
+
+  const { jobs, stats } = await fetchAll(sources);
+  const scanned = jobs.length;
+  void stats;
+  if (opts.force) await admin.from("matches").delete().eq("user_id", uid).eq("status", "new"); // start from a clean list
+  const { data: seen } = await admin.from("matches").select("job_id").eq("user_id", uid);
+  const seenIds = new Set((seen ?? []).map((m: { job_id: string }) => m.job_id));
+  const fresh = await selectJobs(jobs, p, { limit: LIMIT[plan], seen: seenIds });
+
+  // Email them first, so we only mark them "emailed" when that really happened.
+  let emailed = false;
+  if (opts.email && fresh.length && userEmail && emailConfigured()) {
+    try {
+      const unsub = unsubscribeUrl(opts.siteUrl, uid);
+      const mail = digestEmail({ name: profile?.full_name ?? "", jobs: fresh, siteUrl: opts.siteUrl, unsubscribe: unsub, searchLabel: (prefs.titles as string[]).slice(0, 2).join(" / ") });
+      await sendEmail({ to: userEmail, ...mail, unsubscribeUrl: unsub });
+      emailed = true;
+    } catch (e) {
+      console.error("instant email failed:", (e as Error).message);
+    }
+  }
+
+  if (fresh.length) {
+    await admin.from("jobs").upsert(
+      fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
+      { onConflict: "id" },
+    );
+    const now = emailed ? new Date().toISOString() : null;
+    await admin.from("matches").upsert(fresh.map((j) => ({ user_id: uid, job_id: j.id, notified_at: now })), { onConflict: "user_id,job_id", ignoreDuplicates: true });
+  }
+
+  return {
+    found: fresh.length, scanned, emailed,
+    jobs: fresh.map((j) => ({ id: j.id, title: j.title, company: j.company, location: j.location, url: j.url, source: j.source })),
+  };
+}
