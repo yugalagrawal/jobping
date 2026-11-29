@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
 import { SOURCES } from "@/lib/sources";
-import { TITLE_ALIASES, TITLE_IDEAS } from "@/lib/titles";
+import { TitlePicker } from "./TitlePicker";
 import { TagInput } from "./TagInput";
 
 export interface PrefsValue {
@@ -75,8 +75,8 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
 
   return (
     <div className="space-y-5 pb-28">
-      <Card emoji="🎯" title="Jobs you want" hint="Add one or more job titles. We understand short forms like PM too.">
-        <TagInput value={v.titles} onChange={(x) => set("titles", x)} placeholder="e.g. Product Manager, then press Enter" suggestions={TITLE_IDEAS} aliases={TITLE_ALIASES} />
+      <Card emoji="🎯" title="Jobs you want" hint="Pick one or more titles from the list. Short forms like PM or SDE 2 work too.">
+        <TitlePicker value={v.titles} onChange={(x) => set("titles", x)} />
       </Card>
 
       <Card emoji="🌍" title="How and where" hint="Pick as many as you like.">

@@ -181,3 +181,7 @@ alter table public.preferences add constraint preferences_experience_months_chec
 
 -- 004: remember the day each person was last emailed, so a skipped run is caught up and nobody is emailed twice
 alter table public.preferences add column if not exists last_digest_on date;
+
+-- 005: "finish your setup" nudges (max two per person)
+alter table public.preferences add column if not exists nudges_sent int not null default 0;
+alter table public.preferences add column if not exists last_nudge_on date;

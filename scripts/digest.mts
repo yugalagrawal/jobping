@@ -32,8 +32,8 @@ async function all<T>(table: string, select: string, filter?: (q: any) => any): 
   }
 }
 
-type PrefsRow = Prefs & { user_id: string; delivery_hour: number; email_digest: boolean; last_digest_on: string | null };
-type Row = PrefsRow & { email: string | null; name: string; plan: "free" | "premium" };
+type PrefsRow = Prefs & { user_id: string; delivery_hour: number; email_digest: boolean; last_digest_on: string | null; nudges_sent: number | null; last_nudge_on: string | null };
+type Row = PrefsRow & { email: string | null; name: string; plan: "free" | "premium"; onboarded: boolean; verified: boolean; joinedAt: number };
 
 const force = process.argv.includes("--all"); // manual run: ignore each person's chosen time
 const istNow = new Date(Date.now() + 5.5 * 3_600_000);
@@ -41,8 +41,16 @@ const istHour = istNow.getUTCHours(); // current hour in India
 const today = istNow.toISOString().slice(0, 10); // today's date in India
 const [prefRows, profs] = await Promise.all([
   all<PrefsRow>("preferences", "*", (q) => q.eq("active", true).eq("email_digest", true)),
-  all<{ id: string; plan: "free" | "premium"; email: string | null; full_name: string | null }>("profiles", "id, plan, email, full_name"),
+  all<{ id: string; plan: "free" | "premium"; email: string | null; full_name: string | null; onboarded: boolean | null }>("profiles", "id, plan, email, full_name, onboarded"),
 ]);
+// Only people who finished login (verified their email) are ever emailed.
+const authUsers = new Map<string, { verified: boolean; joinedAt: number }>();
+for (let page = 1; ; page++) {
+  const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+  if (error) throw error;
+  for (const u of data.users) authUsers.set(u.id, { verified: !!u.email_confirmed_at || !!u.last_sign_in_at, joinedAt: new Date(u.created_at).getTime() });
+  if (data.users.length < 1000) break;
+}
 const profOf = new Map(profs.map((p) => [p.id, p]));
 const only = (process.env.ONLY_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean); // manual run for specific people
 const rows: Row[] = prefRows
@@ -50,8 +58,10 @@ const rows: Row[] = prefRows
   .filter((p) => force || (p.delivery_hour <= istHour && p.last_digest_on !== today))
   .map((p) => {
     const pr = profOf.get(p.user_id);
-    return { ...p, email: pr?.email ?? null, name: pr?.full_name ?? "", plan: pr?.plan ?? "free" };
+    const au = authUsers.get(p.user_id);
+    return { ...p, email: pr?.email ?? null, name: pr?.full_name ?? "", plan: pr?.plan ?? "free", onboarded: !!pr?.onboarded, verified: !!au?.verified, joinedAt: au?.joinedAt ?? Date.now() };
   })
+  .filter((r) => r.verified)
   .filter((r) => !only.length || (r.email && only.includes(r.email.toLowerCase())));
 
 // Enforce plan limits on sources, whatever is stored in preferences.
@@ -73,6 +83,30 @@ console.log(`fetched ${jobs.length} jobs`, stats);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let sent = 0, failed = 0;
 for (const r of rows) {
+  // Not set up yet (no finished onboarding or no job title): never a daily email, at most two friendly nudges.
+  if (!(r.onboarded && r.titles.length > 0)) {
+    const n = r.nudges_sent ?? 0;
+    const daysSinceJoin = (Date.now() - r.joinedAt) / 86_400_000;
+    const daysSinceNudge = r.last_nudge_on ? (Date.parse(today) - Date.parse(r.last_nudge_on)) / 86_400_000 : Infinity;
+    const nudgeDue = n < 2 && (n === 0 ? daysSinceJoin >= 0.75 : daysSinceNudge >= 3);
+    if (!nudgeDue) continue;
+    console.log(`user ${r.user_id.slice(0, 8)}: not set up, sending nudge ${n + 1} of 2`);
+    if (dry || !configured || !r.email) continue;
+    const unsub = unsubscribeUrl(SITE, r.user_id);
+    const mail = quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: "", needsTitles: true });
+    try {
+      await sendEmail({ to: r.email, ...mail, unsubscribeUrl: unsub });
+    } catch (e) {
+      failed++;
+      console.error(`nudge failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
+      continue;
+    }
+    await db.from("preferences").update({ nudges_sent: n + 1, last_nudge_on: today, last_digest_on: today }).eq("user_id", r.user_id);
+    sent++;
+    await sleep(600);
+    continue;
+  }
+
   const { data: seen } = await db.from("matches").select("job_id").eq("user_id", r.user_id);
   const seenIds = new Set((seen ?? []).map((m) => m.job_id));
   const fresh = await selectJobs(jobs, r, { limit: LIMIT[r.plan], seen: seenIds });

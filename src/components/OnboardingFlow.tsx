@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ExternalLink, Mail, Minus, Plus } from "l
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
-import { TITLE_ALIASES, TITLE_IDEAS } from "@/lib/titles";
+import { TitlePicker } from "./TitlePicker";
 import { TagInput } from "@/components/TagInput";
 import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
 import { digitsOnly, normalizePhone } from "@/lib/phone";
@@ -114,7 +114,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
   /* ---------- the question for each step ---------- */
   const Q: Record<StepId, { title: React.ReactNode; sub?: string }> = {
     name: { title: <>Hey there! 👋 What should we call you?</> },
-    titles: { title: <>Nice to meet you, {first}! What kind of job are you after?</>, sub: "Add one or more job titles. We understand short forms like PM too." },
+    titles: { title: <>Nice to meet you, {first}! What kind of job are you after?</>, sub: "Pick one or more titles from the list. Short forms like PM or SDE 2 work too." },
     mode: { title: <>How do you like to work?</>, sub: "Pick as many as you like." },
     cities: { title: <>Which cities work for you?</>, sub: "We'll look for jobs there." },
     years: { title: <>How long have you worked full time?</>, sub: "Paid, full-time work only. Internships don't count." },
@@ -241,7 +241,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
             <input className="input !h-14 !rounded-2xl !text-lg" autoComplete="given-name" maxLength={60} placeholder="Your name" value={a.name} onChange={(e) => set("name", e.target.value)} aria-label="Your name" />
           )}
 
-          {step === "titles" && <TagInput enterContinues value={a.titles} onChange={(v) => set("titles", v)} placeholder="e.g. Product Manager, then press Enter" suggestions={TITLE_IDEAS} aliases={TITLE_ALIASES} />}
+          {step === "titles" && <TitlePicker enterContinues value={a.titles} onChange={(v) => set("titles", v)} />}
 
           {step === "mode" && (
             <div className="grid gap-3 sm:grid-cols-3">

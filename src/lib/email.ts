@@ -117,9 +117,28 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
 }
 
 /** Sent on days with nothing new, so people always hear from us and know the service is alive. */
-export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: string; searchLabel: string }) {
+export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: string; searchLabel: string; needsTitles?: boolean }) {
   const { name, siteUrl, unsubscribe, searchLabel } = opts;
   const first = name.trim().split(/\s+/)[0] || "there";
+  if (opts.needsTitles) {
+    const subject = "Finish setting up JobPing to get jobs in your inbox";
+    const link = `${siteUrl}/dashboard`;
+    const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e7e4de;border-radius:16px">
+  <tr><td style="padding:28px">
+    <div style="font-size:15px;font-weight:700;color:#4338ca">JobPing</div>
+    <h1 style="font-size:22px;line-height:1.3;margin:10px 0 8px;color:#14161f">Hi ${esc(first)}, you're one step away</h1>
+    <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 18px">Tell us the job you're looking for, like Software Engineer or Product Manager. It takes about two minutes, and from the next morning the new jobs that match you land in your inbox.</p>
+    <a href="${link}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">Finish setting up</a>
+  </td></tr>
+  <tr><td style="padding:18px 28px 26px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
+    You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
+  </td></tr>
+  </table></td></tr></table></body></html>`;
+    const text = [`Hi ${first}, you're one step away.`, "", "Tell us the job you're looking for, like Software Engineer or Product Manager. It takes about two minutes, and from the next morning the new jobs that match you land in your inbox.", link, "", `Unsubscribe: ${unsubscribe}`].join("\n");
+    return { subject, html, text };
+  }
   const subject = `No new ${searchLabel} jobs today. Your earlier matches are still waiting`;
   const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
