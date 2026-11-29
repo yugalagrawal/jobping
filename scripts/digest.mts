@@ -8,7 +8,7 @@ import { fetchAll } from "../src/lib/jobs/fetchers.ts";
 import type { Prefs } from "../src/lib/jobs/match.ts";
 import { selectJobs } from "../src/lib/jobs/select.ts";
 import { FREE_SOURCE_IDS } from "../src/lib/sources.ts";
-import { digestEmail, emailConfigured, emailProvider, sendEmail, unsubscribeUrl } from "../src/lib/email.ts";
+import { digestEmail, emailConfigured, emailProvider, quietEmail, sendEmail, unsubscribeUrl } from "../src/lib/email.ts";
 
 const dry = process.argv.includes("--dry");
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -32,11 +32,13 @@ async function all<T>(table: string, select: string, filter?: (q: any) => any): 
   }
 }
 
-type PrefsRow = Prefs & { user_id: string; delivery_hour: number; email_digest: boolean };
+type PrefsRow = Prefs & { user_id: string; delivery_hour: number; email_digest: boolean; last_digest_on: string | null };
 type Row = PrefsRow & { email: string | null; name: string; plan: "free" | "premium" };
 
 const force = process.argv.includes("--all"); // manual run: ignore each person's chosen time
-const istHour = new Date(Date.now() + 5.5 * 3_600_000).getUTCHours(); // current hour in India
+const istNow = new Date(Date.now() + 5.5 * 3_600_000);
+const istHour = istNow.getUTCHours(); // current hour in India
+const today = istNow.toISOString().slice(0, 10); // today's date in India
 const [prefRows, profs] = await Promise.all([
   all<PrefsRow>("preferences", "*", (q) => q.eq("active", true).eq("email_digest", true)),
   all<{ id: string; plan: "free" | "premium"; email: string | null; full_name: string | null }>("profiles", "id, plan, email, full_name"),
@@ -44,7 +46,8 @@ const [prefRows, profs] = await Promise.all([
 const profOf = new Map(profs.map((p) => [p.id, p]));
 const only = (process.env.ONLY_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean); // manual run for specific people
 const rows: Row[] = prefRows
-  .filter((p) => force || p.delivery_hour === istHour)
+  // Due = their hour has come (or passed, if a run was skipped) and they have not been emailed today. Safe to run any time.
+  .filter((p) => force || (p.delivery_hour <= istHour && p.last_digest_on !== today))
   .map((p) => {
     const pr = profOf.get(p.user_id);
     return { ...p, email: pr?.email ?? null, name: pr?.full_name ?? "", plan: pr?.plan ?? "free" };
@@ -56,7 +59,7 @@ for (const r of rows) {
   if (r.plan !== "premium") r.sources = r.sources.filter((s) => FREE_SOURCE_IDS.includes(s));
 }
 
-console.log(`${prefRows.length} users with daily email on; ${rows.length} due ${force ? "(manual run, all)" : `at ${istHour}:00 IST`}`);
+console.log(`${prefRows.length} users with daily email on; ${rows.length} due ${force ? "(manual run, all)" : `by ${istHour}:00 IST`}`);
 if (!rows.length) process.exit(0);
 
 const configured = emailConfigured();
@@ -73,24 +76,29 @@ for (const r of rows) {
   const { data: seen } = await db.from("matches").select("job_id").eq("user_id", r.user_id);
   const seenIds = new Set((seen ?? []).map((m) => m.job_id));
   const fresh = await selectJobs(jobs, r, { limit: LIMIT[r.plan], seen: seenIds });
-  if (!fresh.length) continue;
-  console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new`);
+  console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new${fresh.length ? "" : " (sending the 'nothing new today' email)"}`);
   if (dry || !configured || !r.email) continue; // not recorded, so they are sent once email works
 
   const unsub = unsubscribeUrl(SITE, r.user_id);
-  const mail = digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: r.titles.slice(0, 2).join(" / ") || "matching" });
+  const label = r.titles.slice(0, 2).join(" / ") || "matching";
+  const mail = fresh.length
+    ? digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: label })
+    : quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: label });
   try {
     await sendEmail({ to: r.email, ...mail, unsubscribeUrl: unsub });
   } catch (e) {
     failed++;
     console.error(`email failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
-    continue; // not recorded, so tomorrow's run tries these jobs again
+    continue; // not recorded, so the next run tries again
   }
-  await db.from("jobs").upsert(
-    fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
-    { onConflict: "id" },
-  );
-  await db.from("matches").upsert(fresh.map((j) => ({ user_id: r.user_id, job_id: j.id, notified_at: new Date().toISOString() })), { onConflict: "user_id,job_id", ignoreDuplicates: true });
+  if (fresh.length) {
+    await db.from("jobs").upsert(
+      fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
+      { onConflict: "id" },
+    );
+    await db.from("matches").upsert(fresh.map((j) => ({ user_id: r.user_id, job_id: j.id, notified_at: new Date().toISOString() })), { onConflict: "user_id,job_id", ignoreDuplicates: true });
+  }
+  await db.from("preferences").update({ last_digest_on: today }).eq("user_id", r.user_id);
   sent++;
   await sleep(600); // stay under the email provider's rate limit
 }

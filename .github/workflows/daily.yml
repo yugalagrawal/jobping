@@ -1,7 +1,10 @@
 name: Send daily job emails
 on:
   schedule:
-    - cron: "0 * * * *"   # every hour, on the hour; each person is emailed at the hour they chose (IST)
+    # GitHub often delays or drops runs scheduled on the hour, so use off-peak minutes, twice an hour.
+    # Safe to run often: each person is emailed once a day, as soon as their chosen hour (IST) has come.
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       test_email:

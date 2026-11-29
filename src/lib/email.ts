@@ -115,3 +115,34 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
 
   return { subject, html, text };
 }
+
+/** Sent on days with nothing new, so people always hear from us and know the service is alive. */
+export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: string; searchLabel: string }) {
+  const { name, siteUrl, unsubscribe, searchLabel } = opts;
+  const first = name.trim().split(/\s+/)[0] || "there";
+  const subject = `No new ${searchLabel} jobs today. Your earlier matches are still waiting`;
+  const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e7e4de;border-radius:16px">
+  <tr><td style="padding:28px">
+    <div style="font-size:15px;font-weight:700;color:#4338ca">JobPing</div>
+    <h1 style="font-size:22px;line-height:1.3;margin:10px 0 8px;color:#14161f">Hi ${esc(first)}, nothing new today</h1>
+    <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 12px">We checked this morning and no new jobs matched your search for <b>${esc(searchLabel)}</b>. We'll keep looking and email you as soon as something shows up.</p>
+    <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 18px">In the meantime, your earlier matches are in yesterday's email, and always on your JobPing page.</p>
+    <a href="${siteUrl}/dashboard" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">Open my JobPing matches</a>
+  </td></tr>
+  <tr><td style="padding:18px 28px 26px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
+    Want more results? <a href="${siteUrl}/settings" style="color:#4338ca">Add more cities or job titles</a>.<br>
+    You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
+  </td></tr>
+  </table></td></tr></table></body></html>`;
+  const text = [
+    `Hi ${first}, nothing new today.`, "",
+    `We checked this morning and no new jobs matched your search for ${searchLabel}. We'll email you as soon as something shows up.`,
+    "In the meantime, your earlier matches are in yesterday's email, and always on your JobPing page:",
+    `${siteUrl}/dashboard`, "",
+    `More results? Add cities or job titles: ${siteUrl}/settings`,
+    `Unsubscribe: ${unsubscribe}`,
+  ].join("\n");
+  return { subject, html, text };
+}

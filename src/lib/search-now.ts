@@ -59,6 +59,8 @@ export async function searchNow(
     }
   }
 
+  if (emailed) await admin.from("preferences").update({ last_digest_on: new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10) }).eq("user_id", uid); // today's email is done
+
   if (fresh.length) {
     await admin.from("jobs").upsert(
       fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
