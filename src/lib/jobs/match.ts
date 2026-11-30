@@ -12,6 +12,7 @@ export interface Prefs {
   sources: string[];
   experience_years?: number | null;
   experience_months?: number | null;
+  tech_stack?: string[]; // optional: only jobs that list one of these (jobs that list none are still shown)
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#. ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -76,7 +77,11 @@ function locationMatches(job: Job, prefs: Prefs): boolean {
   if (job.remote && wantsRemote) return true; // fetchers already keep only roles open to India
   if (!wantsPlace) return false;
   if (places.length === 0) return !job.remote ? true : false;
-  return places.some((p) => loc.includes(p) || p.includes(loc) && loc.length > 2);
+  return places.some((p) => {
+    if (p === "global" || p === "global anywhere") return true; // anywhere in the world
+    if (p === "india" || p === "india all cities") return INDIA_CITIES.some((c) => loc.includes(c)) || /\bindia\b/.test(loc);
+    return loc.includes(p) || (p.includes(loc) && loc.length > 2);
+  });
 }
 
 export function jobMatches(job: Job, prefs: Prefs): boolean {

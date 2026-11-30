@@ -10,9 +10,9 @@ export function displayPhone(stored: string) {
   return stored.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").slice(0, 10);
 }
 
-export function normalizePhone(raw: string): { ok: true; value: string } | { ok: false; error: string } {
+export function normalizePhone(raw: string): { ok: true; value: string | null } | { ok: false; error: string } {
   const d = digitsOnly(raw);
-  if (d.length === 0) return { ok: false, error: "Enter your 10-digit mobile number." };
+  if (d.length === 0) return { ok: true, value: null }; // optional
   if (d.length < 10) return { ok: false, error: `That's ${d.length} digits. We need 10.` };
   if (!/^[6-9]/.test(d)) return { ok: false, error: "Indian mobile numbers start with 6, 7, 8 or 9." };
   return { ok: true, value: `+91${d}` };

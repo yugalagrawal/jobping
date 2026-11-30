@@ -8,7 +8,7 @@ import { FREE_SOURCE_IDS } from "./sources.ts";
 const COOLDOWN_MS = 60 * 60_000; // one instant search per hour
 const LIMIT = { free: 25, premium: 40 } as const;
 
-export interface FoundJob { id: string; title: string; company: string; location: string; url: string; source: string }
+export interface FoundJob { id: string; title: string; company: string; location: string; url: string; source: string; tags: string[]; minYears: number | null }
 export type SearchResult =
   | { error: string; status: number }
   | { found: number; scanned: number; jobs: FoundJob[]; emailed: boolean };
@@ -63,7 +63,7 @@ export async function searchNow(
 
   if (fresh.length) {
     await admin.from("jobs").upsert(
-      fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
+      fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, tags: j.tags ?? [], min_years: j.minYears ?? null, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
       { onConflict: "id" },
     );
     const now = emailed ? new Date().toISOString() : null;
@@ -72,6 +72,6 @@ export async function searchNow(
 
   return {
     found: fresh.length, scanned, emailed,
-    jobs: fresh.map((j) => ({ id: j.id, title: j.title, company: j.company, location: j.location, url: j.url, source: j.source })),
+    jobs: fresh.map((j) => ({ id: j.id, title: j.title, company: j.company, location: j.location, url: j.url, source: j.source, tags: j.tags ?? [], minYears: j.minYears ?? null })),
   };
 }

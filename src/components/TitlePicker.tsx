@@ -88,8 +88,7 @@ export function TitlePicker({ value, onChange, placeholder = "Search job titles,
                     <li key={r.title} role="option" aria-selected={on}>
                       <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => toggle(r.title)} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-2 ${on ? "bg-brand-soft/60" : ""}`}>
                         <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${on ? "border-brand bg-brand text-brand-ink" : "border-line"}`}>{on && <Check size={13} />}</span>
-                        <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{r.title}</span>
-                        <span className="shrink-0 text-xs text-ink-3">{r.group}</span>
+                        <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">{r.title}<span className="block text-xs font-normal text-ink-3">{r.group}</span></span>
                       </button>
                     </li>
                   );

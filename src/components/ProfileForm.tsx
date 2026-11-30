@@ -38,7 +38,7 @@ export function ProfileForm({ userId, initial, onDone, submitLabel, demo }: { us
       if (error) { setBusy(false); return setError({ form: "Could not save. Please try again." }); }
     }
     setBusy(false); setSaved(true);
-    set("phone", displayPhone(phone.value));
+    set("phone", displayPhone(phone.value ?? ""));
     if (onDone) onDone(); else router.refresh();
   }
 
@@ -51,9 +51,9 @@ export function ProfileForm({ userId, initial, onDone, submitLabel, demo }: { us
       </div>
 
       <div className="space-y-1.5">
-        <label className="label" htmlFor="phone">Phone number</label>
+        <label className="label" htmlFor="phone">Phone number <span className="font-normal text-ink-3">(optional)</span></label>
         <input id="phone" className="input" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={v.phone} onChange={(e) => set("phone", digitsOnly(e.target.value))} aria-invalid={!!error.phone} />
-        <p className="hint">Please enter a working number. This is how recruiters will reach you, and we never share it without your permission.</p>
+        <p className="hint">Optional. If you add one, recruiters can reach you on it, and we never share it without your permission.</p>
         {error.phone && <p role="alert" className="text-sm text-bad">{error.phone}</p>}
       </div>
 

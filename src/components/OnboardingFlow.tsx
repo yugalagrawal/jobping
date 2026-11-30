@@ -3,8 +3,11 @@ import { ArrowLeft, ArrowRight, Check, ExternalLink, Mail, Minus, Plus } from "l
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { MultiSelect } from "./MultiSelect";
 import { TitlePicker } from "./TitlePicker";
-import { TagInput } from "@/components/TagInput";
+import { CITY_OPTIONS } from "@/lib/cities";
+import { TECH_OPTIONS } from "@/lib/jobs/tech";
+import { TITLES } from "@/lib/titles";
 import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
 import { digitsOnly, normalizePhone } from "@/lib/phone";
 import { FREE_SOURCE_IDS, portalSearchLinks } from "@/lib/sources";
@@ -12,12 +15,15 @@ import { createClient } from "@/lib/supabase/client";
 
 export interface FlowInitial {
   name: string; titles: string[]; modes: string[]; cities: string[]; years: number | null; months: number;
-  companyTypes: string[]; hour: number; notice: string; phone: string;
+  companyTypes: string[]; tech: string[]; hour: number; notice: string; phone: string;
 }
 
-type StepId = "name" | "titles" | "mode" | "cities" | "years" | "companies" | "time" | "notice" | "phone";
+type StepId = "name" | "titles" | "mode" | "cities" | "years" | "tech" | "companies" | "time" | "notice" | "phone";
 
-const CITY_IDEAS = ["Bangalore", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Kolkata", "Ahmedabad"];
+const TECH_GROUPS = new Set(["Software engineering", "DevOps, cloud and security", "Quality", "Data and AI"]);
+const TECH_OPTS = TECH_OPTIONS.map((label) => ({ label, group: "Tech" }));
+/** Tech stack is only asked of people whose picked titles are technical. */
+const isTechRole = (titles: string[]) => titles.some((t) => TECH_GROUPS.has(TITLES.find((x) => x.title.toLowerCase() === t.toLowerCase())?.group ?? "") || /engineer|developer|devops|data|sde|software|qa|tester|architect/i.test(t));
 const MODES = [["remote", "🏠", "Remote", "Work from anywhere"], ["hybrid", "🔀", "Hybrid", "Some days in the office"], ["onsite", "🏢", "On-site", "Full time in the office"]] as const;
 const COMPANY = [["startup", "🚀", "Startups"], ["scaleup", "📈", "Scale-ups"], ["mnc", "🌐", "MNCs"], ["enterprise", "🏢", "Indian enterprises"]] as const;
 const NOTICE = [["immediate", "Right away"], ["15", "Up to 15 days"], ["30", "30 days"], ["60", "60 days"], ["90", "90 days or more"]] as const;
@@ -25,7 +31,7 @@ const HOURS = Array.from({ length: 18 }, (_, i) => i + 5);
 const expText = (y: number, m: number) => [y ? `${y} ${y === 1 ? "year" : "years"}` : "", m ? `${m} ${m === 1 ? "month" : "months"}` : ""].filter(Boolean).join(" ") || "Fresher";
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? "AM" : "PM"}`;
 
-interface Found { id: string; title: string; company: string; location: string; url: string; source: string }
+interface Found { id: string; title: string; company: string; location: string; url: string; source: string; tags?: string[]; minYears?: number | null }
 
 export function OnboardingFlow({ userId, email, initial, demo }: { userId: string; email: string; initial: FlowInitial; demo: boolean }) {
   const router = useRouter();
@@ -47,12 +53,14 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
   const steps = useMemo<StepId[]>(() => {
     const s: StepId[] = ["name", "titles", "mode"];
     if (a.modes.includes("hybrid") || a.modes.includes("onsite")) s.push("cities");
-    s.push("years", "companies", "time", "notice", "phone");
+    s.push("years");
+    if (isTechRole(a.titles)) s.push("tech");
+    s.push("companies", "time", "notice", "phone");
     return s;
-  }, [a.modes]);
+  }, [a.modes, a.titles]);
   const step = steps[Math.min(idx, steps.length - 1)];
   const first = a.name.trim().split(/\s+/)[0];
-  const optional = step === "companies" || step === "notice";
+  const optional = step === "companies" || step === "notice" || step === "tech" || step === "phone";
 
   // Focus the first input of every new question.
   useEffect(() => {
@@ -60,8 +68,8 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     return () => clearTimeout(t);
   }, [step]);
 
-  async function finish() {
-    const phone = normalizePhone(a.phone);
+  async function finish(phoneRaw = a.phone) {
+    const phone = normalizePhone(phoneRaw);
     if (!phone.ok) return setErr(phone.error);
     setBusy(true);
     if (demo) {
@@ -73,7 +81,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
       }).eq("id", userId);
       const q = await db.from("preferences").upsert({
         user_id: userId, titles: a.titles, work_modes: a.modes, locations: a.cities, experience_years: years, experience_months: months, levels: levelsForYears(years + months / 12),
-        company_types: a.companyTypes, delivery_hour: a.hour, email_digest: true, active: true,
+        company_types: a.companyTypes, tech_stack: a.tech, delivery_hour: a.hour, email_digest: true, active: true,
         sources: FREE_SOURCE_IDS, updated_at: new Date().toISOString(),
       });
       if (p.error || q.error) { setBusy(false); return setErr("Something went wrong saving that. Please try again."); }
@@ -116,12 +124,13 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     name: { title: <>Hey there! 👋 What should we call you?</> },
     titles: { title: <>Nice to meet you, {first}! What kind of job are you after?</>, sub: "Pick one or more titles from the list. Short forms like PM or SDE 2 work too." },
     mode: { title: <>How do you like to work?</>, sub: "Pick as many as you like." },
-    cities: { title: <>Which cities work for you?</>, sub: "We'll look for jobs there." },
+    cities: { title: <>Which cities work for you?</>, sub: "Pick cities from the list, or choose India or Global to look everywhere." },
     years: { title: <>How long have you worked full time?</>, sub: "Paid, full-time work only. Internships don't count." },
+    tech: { title: <>Any tech you want to work with?</>, sub: "Optional. Pick a few and we'll keep jobs that use them. Jobs that don't say which tech they use are still shown." },
     companies: { title: <>Any favourite kind of company?</>, sub: "Totally optional. Skip it and we'll show you everything." },
     time: { title: <>When should we email your jobs?</>, sub: "We've set 9 AM. Happy with that? Just continue." },
     notice: { title: <>How soon could you join a new job?</>, sub: "Optional. It helps recruiters know when you're free." },
-    phone: { title: <>Last one, {first}! What&apos;s your mobile number?</>, sub: "10 digits, no country code. Recruiters will reach you on this, and we never share it without your OK." },
+    phone: { title: <>Last one, {first}! Want to add your mobile number?</>, sub: "Optional. 10 digits, no country code. Recruiters can reach you on this, and we never share it without your OK." },
   };
 
   if (searching) {
@@ -180,8 +189,9 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
                 {jobs.map((j, i) => (
                   <li key={j.id} className="company-card flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[16px] font-bold">{j.title}</p>
+                      <p className="text-[16px] font-bold leading-snug">{j.title}</p>
                       <p className="truncate text-sm text-ink-2">{j.company} · {j.location || "Remote"}</p>
+                      {(j.minYears || j.tags?.length) ? <p className="mt-1.5 flex flex-wrap gap-1.5 text-xs">{j.minYears ? <span className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-ink-2">{j.minYears}+ yrs</span> : null}{(j.tags ?? []).slice(0, 4).map((t) => <span key={t} className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand">{t}</span>)}</p> : null}
                     </div>
                     <a href={j.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm shrink-0">View &amp; apply <ExternalLink size={14} /></a>
                   </li>
@@ -259,7 +269,9 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
             </div>
           )}
 
-          {step === "cities" && <TagInput enterContinues value={a.cities} onChange={(v) => set("cities", v)} placeholder="e.g. Bangalore, then press Enter" suggestions={CITY_IDEAS} />}
+          {step === "cities" && <MultiSelect enterContinues allowCustom customWord="city" label="Cities" options={CITY_OPTIONS} value={a.cities} onChange={(v) => set("cities", v)} placeholder="Search cities, or pick India or Global" />}
+
+          {step === "tech" && <MultiSelect enterContinues allowCustom label="Tech stack" options={TECH_OPTS} value={a.tech} onChange={(v) => set("tech", v)} placeholder="Search tech, like Python or React" />}
 
           {step === "years" && (
             <div className="space-y-5">
@@ -330,7 +342,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
             <button className="btn btn-primary h-12 flex-1 px-7 text-base sm:flex-none" disabled={busy}>
               {busy ? "Saving…" : step === "phone" ? "Finish" : "Continue"} {!busy && <ArrowRight size={18} />}
             </button>
-            {optional && <button type="button" className="px-2 text-[15px] font-semibold text-ink-3 hover:text-ink" onClick={() => next()}>Skip</button>}
+            {optional && <button type="button" className="px-2 text-[15px] font-semibold text-ink-3 hover:text-ink" onClick={() => { if (step === "phone") { set("phone", ""); void finish(""); } else { if (step === "tech") set("tech", []); next(); } }}>Skip</button>}
           </div>
         </div>
       </form>

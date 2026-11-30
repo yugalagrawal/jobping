@@ -7,17 +7,20 @@ import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
 import { SOURCES } from "@/lib/sources";
 import { TitlePicker } from "./TitlePicker";
 import { TagInput } from "./TagInput";
+import { MultiSelect } from "./MultiSelect";
+import { CITY_OPTIONS } from "@/lib/cities";
+import { TECH_OPTIONS } from "@/lib/jobs/tech";
 
 export interface PrefsValue {
   titles: string[]; exclude_keywords: string[]; locations: string[]; work_modes: string[]; levels: string[];
-  experience_years: number | null; experience_months: number; company_types: string[]; company_sizes: string[]; delivery_hour: number; email_digest: boolean;
+  experience_years: number | null; experience_months: number; company_types: string[]; company_sizes: string[]; tech_stack: string[]; delivery_hour: number; email_digest: boolean;
   min_salary: number | null; salary_currency: string; sources: string[];
 }
 
 const MODES = [["remote", "🏠", "Remote", "From anywhere"], ["hybrid", "🔀", "Hybrid", "Some office days"], ["onsite", "🏢", "On-site", "In the office"]] as const;
 const COMPANY_TYPES = [["startup", "🚀 Startups"], ["scaleup", "📈 Scale-ups"], ["mnc", "🌐 MNCs"], ["enterprise", "🏢 Indian enterprises"]] as const;
 const COMPANY_SIZES = [["<100", "Under 100"], ["100-500", "100–500"], ["500-5k", "500–5,000"], ["5k+", "5,000+"]] as const;
-const CITY_IDEAS = ["Bangalore", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Kolkata", "Ahmedabad"];
+const TECH_OPTS = TECH_OPTIONS.map((label) => ({ label, group: "Tech" }));
 
 function Card({ emoji, title, hint, children }: { emoji: string; title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -64,7 +67,7 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
       user_id: userId, titles: v.titles, exclude_keywords: v.exclude_keywords, locations: v.locations, work_modes: v.work_modes,
       experience_years: v.experience_years, experience_months: v.experience_months,
       levels: levelsForYears(v.experience_years == null ? null : v.experience_years + v.experience_months / 12),
-      company_types: v.company_types, company_sizes: v.company_sizes, min_salary: v.min_salary || null, salary_currency: v.salary_currency,
+      company_types: v.company_types, company_sizes: v.company_sizes, tech_stack: v.tech_stack, min_salary: v.min_salary || null, salary_currency: v.salary_currency,
       sources: v.sources, updated_at: new Date().toISOString(),
     });
     setBusy(false);
@@ -94,7 +97,7 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
         {needsPlace && (
           <div className="space-y-2">
             <p className="label">Which cities?</p>
-            <TagInput value={v.locations} onChange={(x) => set("locations", x)} placeholder="e.g. Bangalore, then press Enter" suggestions={CITY_IDEAS} />
+            <MultiSelect allowCustom customWord="city" label="Cities" options={CITY_OPTIONS} value={v.locations} onChange={(x) => set("locations", x)} placeholder="Search cities, or pick India or Global" />
           </div>
         )}
         {v.work_modes.includes("remote") && <p className="hint">Remote jobs are limited to roles open to people in India or worldwide.</p>}
@@ -106,6 +109,10 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
           <Stepper label="Months" value={v.experience_months} max={11} onChange={(n) => { if (v.experience_years == null) set("experience_years", 0); set("experience_months", n); }} />
         </div>
         <p className="rounded-xl bg-brand-soft px-4 py-3 text-[15px] text-brand">We&apos;ll show you <b>{levelsForYears(years + v.experience_months / 12).map((l) => LEVEL_LABEL[l]).join(" and ")}</b> roles.</p>
+      </Card>
+
+      <Card emoji="🧑‍💻" title="Tech stack" hint="Optional. We keep jobs that use any of these, and jobs that don't say which tech they use.">
+        <MultiSelect allowCustom label="Tech stack" options={TECH_OPTS} value={v.tech_stack} onChange={(x) => set("tech_stack", x)} placeholder="Search tech, like Python or React" />
       </Card>
 
       <Card emoji="🏢" title="Kind of company" hint="Optional. Leave empty to see everything.">

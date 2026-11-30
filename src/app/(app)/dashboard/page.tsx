@@ -37,7 +37,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   } else {
     const { data } = await ctx.supabase
       .from("matches")
-      .select("job_id, status, created_at, jobs(title, company, location, url, source, remote, posted_at)")
+      .select("job_id, status, created_at, jobs(title, company, location, url, source, remote, posted_at, tags, min_years)")
       .eq("user_id", ctx.userId)
       .neq("status", "dismissed")
       .order("created_at", { ascending: false })

@@ -51,7 +51,7 @@ export const getAppContext = cache(async (): Promise<AppContext & { supabase: Aw
     prefs: {
       titles: p?.titles ?? [], exclude_keywords: p?.exclude_keywords ?? [], locations: p?.locations ?? [],
       work_modes: p?.work_modes ?? ["remote", "hybrid", "onsite"], levels: p?.levels ?? [], experience_years: p?.experience_years ?? null, experience_months: p?.experience_months ?? 0,
-      company_types: p?.company_types ?? [], company_sizes: p?.company_sizes ?? [],
+      tech_stack: p?.tech_stack ?? [], company_types: p?.company_types ?? [], company_sizes: p?.company_sizes ?? [],
       delivery_hour: p?.delivery_hour ?? 8, email_digest: p?.email_digest ?? true,
       min_salary: p?.min_salary ?? null, salary_currency: p?.salary_currency ?? "INR",
       sources: p?.sources ?? [], active: p?.active ?? true, last_search_at: p?.last_search_at ?? null,

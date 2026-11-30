@@ -86,7 +86,8 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
     <tr><td style="padding:16px 0;border-top:1px solid #e7e4de">
       <div style="font-size:17px;font-weight:700;line-height:1.3;color:#14161f">${esc(j.title)}</div>
       <div style="font-size:15px;color:#4a4f63;margin-top:2px">${esc(j.company)} · ${esc((j.location || "Remote").slice(0, 60))}</div>
-      <div style="font-size:13px;color:#7b8096;margin-top:2px">${esc(SOURCE_LABEL[j.source] ?? j.source)}</div>
+      <div style="font-size:13px;color:#7b8096;margin-top:2px">${esc(SOURCE_LABEL[j.source] ?? j.source)}${j.minYears ? ` · ${j.minYears}+ yrs` : ""}</div>
+      ${j.tags?.length ? `<div style="margin-top:8px">${j.tags.slice(0, 6).map((t) => `<span style="display:inline-block;background:#eef0ff;color:#4338ca;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;margin:0 4px 4px 0">${esc(t)}</span>`).join("")}</div>` : ""}
       <a href="${esc(j.url)}" style="display:inline-block;margin-top:10px;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:9px">View &amp; apply</a>
     </td></tr>`).join("");
 
@@ -107,7 +108,7 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
 
   const text = [
     `Hi ${first}, ${n} new job${n === 1 ? "" : "s"} for you (${searchLabel}):`, "",
-    ...jobs.map((j) => `${j.title}\n${j.company} · ${j.location || "Remote"}\n${j.url}\n`),
+    ...jobs.map((j) => `${j.title}\n${j.company} · ${j.location || "Remote"}${j.tags?.length ? `\n${j.tags.slice(0, 6).join(", ")}` : ""}\n${j.url}\n`),
     `See all matches: ${siteUrl}/dashboard`,
     `Change your search or time: ${siteUrl}/settings`,
     `Unsubscribe: ${unsubscribe}`,

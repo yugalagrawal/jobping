@@ -1,5 +1,6 @@
 import { enrichYears } from "./fetchers.ts";
 import { INDIA_CITIES, jobMatches, LEVEL_ORDER, rankJobs, relatedTitles, userYears, yearsOk, type Prefs } from "./match.ts";
+import { techOk } from "./tech.ts";
 import type { Job } from "./types";
 
 /**
@@ -34,9 +35,13 @@ export async function selectJobs(jobs: Job[], prefs: Prefs, opts: { limit: numbe
     if (chosen.length >= opts.limit) break;
     const cands = rankJobs(jobs.filter((j) => !chosenIds.has(j.id) && !seen.has(j.id) && jobMatches(j, tier)), tier).slice(0, 150);
     await enrichYears(cands);
+    const want = prefs.tech_stack ?? [];
+    const hasTech = (j: Job) => !!want.length && (j.tags ?? []).some((t) => want.some((w) => w.toLowerCase() === t.toLowerCase()));
+    if (want.length) cands.sort((a, b) => Number(hasTech(b)) - Number(hasTech(a))); // jobs that name their tech first
     for (const j of cands) {
       if (chosen.length >= opts.limit) break;
       if (!yearsOk(j, years)) continue;
+      if (!techOk(j.tags, want)) continue;
       const key = `${j.company}|${j.title}`.toLowerCase();
       if (keys.has(key)) continue;
       keys.add(key); chosen.push(j); chosenIds.add(j.id);

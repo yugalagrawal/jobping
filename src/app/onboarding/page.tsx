@@ -22,6 +22,7 @@ export default async function Onboarding() {
         years: fresh ? null : ctx.prefs.experience_years,
         months: fresh ? 0 : ctx.prefs.experience_months,
         companyTypes: fresh ? [] : ctx.prefs.company_types,
+        tech: fresh ? [] : ctx.prefs.tech_stack,
         hour: 9,
         notice: ctx.profile.notice_period,
         phone: ctx.profile.phone,

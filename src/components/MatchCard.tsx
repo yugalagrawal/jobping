@@ -8,7 +8,7 @@ import { isFresh } from "@/lib/time";
 
 export interface MatchRow {
   job_id: string; status: string; created_at: string;
-  jobs: { title: string; company: string; location: string | null; url: string; source: string; remote: boolean; posted_at: string | null };
+  jobs: { title: string; company: string; location: string | null; url: string; source: string; remote: boolean; posted_at: string | null; tags?: string[] | null; min_years?: number | null };
 }
 
 const ago = (iso: string) => {
@@ -45,6 +45,12 @@ export function MatchCard({ m, userId, index = 0 }: { m: MatchRow; userId: strin
             <span className="rounded-full bg-surface-2 px-2.5 py-1 font-medium text-ink-3">{SOURCE_LABEL[j.source] ?? j.source}</span>
             {!isNew && <span className="px-1 text-ink-3">Found {ago(m.created_at)}</span>}
           </div>
+          {(j.min_years || j.tags?.length) ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]" aria-label="Experience and tech stack">
+              {j.min_years ? <span className="rounded-full bg-warn-soft px-2.5 py-1 font-semibold text-ink-2">{j.min_years}+ yrs</span> : null}
+              {(j.tags ?? []).slice(0, 6).map((t) => <span key={t} className="rounded-full bg-brand-soft px-2.5 py-1 font-semibold text-brand">{t}</span>)}
+            </div>
+          ) : null}
         </div>
       </div>
       <div className="mt-4 flex items-center gap-2.5">

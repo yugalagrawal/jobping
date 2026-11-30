@@ -1,5 +1,6 @@
 import { COMPANIES } from "./companies.ts";
 import type { Job } from "./types";
+import { extractTech } from "./tech.ts";
 import { extractMinYears, htmlToText } from "./years.ts";
 
 const UA = { "User-Agent": "Mozilla/5.0 (compatible; JobPingBot/1.0)" };
@@ -34,6 +35,9 @@ const decode = (s: string) =>
     .replace(/&#39;/g, "'")
     .trim();
 
+/** Years asked for and technologies mentioned, read from the ad text. */
+const yt = (text: string, title = text.split("\n")[0]) => ({ minYears: extractMinYears(text), tags: extractTech(text, 6, title) });
+
 const REMOTE_RE = /remote|anywhere|worldwide|work from home|wfh/i;
 
 /** Remote roles are only useful from India when open worldwide / APAC / India. */
@@ -67,7 +71,7 @@ async function careerPages(): Promise<Job[]> {
           location: j.categories?.location ?? "", url: j.hostedUrl,
           remote: remoteOk(j.categories?.location ?? "") || (j.workplaceType === "remote" && !j.categories?.location),
           postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined,
-          minYears: extractMinYears(`${j.descriptionPlain ?? ""}\n${(j.lists ?? []).map((l) => `${l.text ?? ""} ${l.content ?? ""}`).join("\n")}\n${j.additionalPlain ?? ""}`),
+          ...yt(`${j.text}\n${j.descriptionPlain ?? ""}\n${(j.lists ?? []).map((l) => `${l.text ?? ""} ${l.content ?? ""}`).join("\n")}\n${j.additionalPlain ?? ""}`),
         }));
       }
       if (c.ats === "smartrecruiters") {
@@ -97,7 +101,7 @@ async function careerPages(): Promise<Job[]> {
         id: `ab-${c.slug}-${j.id}`, source: "career_pages", company: c.name, title: j.title,
         location: `${j.location ?? ""}${j.isRemote ? " Remote" : ""}`.trim(), url: j.jobUrl,
         remote: remoteOk(`${j.location ?? ""}${j.isRemote ? " Remote" : ""}`) || (!!j.isRemote && !j.location), postedAt: j.publishedAt,
-        minYears: extractMinYears(j.descriptionPlain ?? j.descriptionHtml),
+        ...yt(`${j.title}\n${j.descriptionPlain ?? j.descriptionHtml ?? ""}`),
       }));
     }),
   );
@@ -113,7 +117,7 @@ async function remotive(): Promise<Job[]> {
     .filter((j) => OPEN_TO_INDIA.test(j.candidate_required_location || ""))
     .map((j) => ({
       id: `rm-${j.id}`, source: "remotive", company: j.company_name.trim(), title: j.title,
-      location: j.candidate_required_location || "Remote", url: j.url, remote: true, postedAt: j.publication_date, minYears: extractMinYears(j.description),
+      location: j.candidate_required_location || "Remote", url: j.url, remote: true, postedAt: j.publication_date, ...yt(`${j.title}\n${j.description ?? ""}`),
     }));
 }
 
@@ -123,7 +127,7 @@ async function remoteok(): Promise<Job[]> {
     .filter((j) => j.position && j.url && (!j.location || OPEN_TO_INDIA.test(j.location)))
     .map((j) => ({
       id: `ro-${j.id}`, source: "remoteok", company: j.company ?? "", title: j.position!,
-      location: j.location || "Remote", url: j.url!, remote: true, postedAt: j.date, minYears: extractMinYears(j.description),
+      location: j.location || "Remote", url: j.url!, remote: true, postedAt: j.date, ...yt(`${j.position}\n${j.description ?? ""}`),
     }));
 }
 
@@ -142,7 +146,7 @@ async function weworkremotely(): Promise<Job[]> {
       const title = i > 0 ? full.slice(i + 2) : full;
       const region = tag("region");
       if (region && !OPEN_TO_INDIA.test(region)) continue;
-      out.push({ id: `ww-${tag("guid")}`, source: "weworkremotely", company, title, location: region || "Remote", url: tag("link"), remote: true, postedAt: tag("pubDate") ? new Date(tag("pubDate")).toISOString() : undefined, minYears: extractMinYears(tag("description")) });
+      out.push({ id: `ww-${tag("guid")}`, source: "weworkremotely", company, title, location: region || "Remote", url: tag("link"), remote: true, postedAt: tag("pubDate") ? new Date(tag("pubDate")).toISOString() : undefined, ...yt(`${title}\n${tag("description")}`) });
     }
   }
   return out;
@@ -157,7 +161,7 @@ async function himalayas(): Promise<Job[]> {
     for (const j of d.jobs ?? []) {
       const restr = (j.locationRestrictions ?? []).join(", ");
       if (restr && !OPEN_TO_INDIA.test(restr)) continue;
-      out.push({ id: `hm-${j.guid}`, source: "himalayas", company: j.companyName, title: j.title, location: restr || "Worldwide", url: j.applicationLink, remote: true, postedAt: j.pubDate ? new Date(j.pubDate * 1000).toISOString() : undefined, minYears: extractMinYears(j.description ?? j.excerpt) });
+      out.push({ id: `hm-${j.guid}`, source: "himalayas", company: j.companyName, title: j.title, location: restr || "Worldwide", url: j.applicationLink, remote: true, postedAt: j.pubDate ? new Date(j.pubDate * 1000).toISOString() : undefined, ...yt(`${j.title}\n${j.description ?? j.excerpt ?? ""}`) });
     }
   }
   return out;
@@ -170,7 +174,7 @@ async function workingnomads(): Promise<Job[]> {
     .filter((j) => j.location && OPEN_TO_INDIA.test(j.location))
     .map((j) => ({
       id: `wn-${j.url}`, source: "workingnomads", company: j.company_name, title: j.title,
-      location: j.location!, url: j.url, remote: true, postedAt: j.pub_date ? new Date(j.pub_date).toISOString() : undefined, minYears: extractMinYears(j.description),
+      location: j.location!, url: j.url, remote: true, postedAt: j.pub_date ? new Date(j.pub_date).toISOString() : undefined, ...yt(`${j.title}\n${j.description ?? ""}`),
     }));
 }
 
@@ -184,7 +188,7 @@ async function jobicy(): Promise<Job[]> {
     if (f.status !== "fulfilled") continue;
     for (const j of f.value.jobs ?? []) {
       if (j.jobGeo && !OPEN_TO_INDIA.test(j.jobGeo)) continue;
-      out.push({ id: `jc-${j.id}`, source: "jobicy", company: j.companyName, title: j.jobTitle, location: j.jobGeo || "Remote", url: j.url, remote: true, postedAt: j.pubDate, minYears: extractMinYears(j.jobDescription ?? j.jobExcerpt) });
+      out.push({ id: `jc-${j.id}`, source: "jobicy", company: j.companyName, title: j.jobTitle, location: j.jobGeo || "Remote", url: j.url, remote: true, postedAt: j.pubDate, ...yt(`${j.jobTitle}\n${j.jobDescription ?? j.jobExcerpt ?? ""}`) });
     }
   }
   return out;
@@ -234,18 +238,18 @@ export async function enrichYears(jobs: Job[], concurrency = 12): Promise<void> 
       const gh = j.id.match(/^gh-(.+)-(\d+)$/);
       if (gh) {
         const d = await getJson<{ content?: string }>(`https://boards-api.greenhouse.io/v1/boards/${gh[1]}/jobs/${gh[2]}`, 1);
-        j.minYears = extractMinYears(htmlToText(d.content ?? ""));
+        const t = htmlToText(`${j.title}\n${d.content ?? ""}`); j.minYears = extractMinYears(t); j.tags = extractTech(t, 6, j.title);
         return;
       }
       const sr = j.url.match(/jobs\.smartrecruiters\.com\/([^/]+)\/([^/?]+)/);
       if (sr) {
         const d = await getJson<{ jobAd?: { sections?: Record<string, { text?: string }> } }>(`https://api.smartrecruiters.com/v1/companies/${sr[1]}/postings/${sr[2]}`, 1);
-        j.minYears = extractMinYears(Object.values(d.jobAd?.sections ?? {}).map((s) => s.text ?? "").join("\n"));
+        const t = htmlToText(`${j.title}\n${Object.values(d.jobAd?.sections ?? {}).map((s) => s.text ?? "").join("\n")}`); j.minYears = extractMinYears(t); j.tags = extractTech(t, 6, j.title);
         return;
       }
-      j.minYears = null;
+      j.minYears = null; j.tags = extractTech(j.title);
     } catch {
-      j.minYears = null; // could not read it: keep the job rather than hide it
+      j.minYears = null; j.tags = j.tags ?? []; // could not read it: keep the job rather than hide it
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, async () => {
