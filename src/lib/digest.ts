@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { fetchAll } from "./jobs/fetchers.ts";
 import type { Prefs } from "./jobs/match.ts";
 import { selectJobs } from "./jobs/select.ts";
+import { DELIVERY_HOUR } from "./delivery.ts";
 import { FREE_SOURCE_IDS } from "./sources.ts";
 import { digestEmail, emailConfigured, emailProvider, quietEmail, sendEmail, unsubscribeUrl } from "./email.ts";
 
@@ -47,8 +48,8 @@ for (let page = 1; ; page++) {
 const profOf = new Map(profs.map((p) => [p.id, p]));
 const only = (opts.only ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean); // manual run for specific people
 const rows: Row[] = prefRows
-  // Due = their hour has come (or passed, if a run was skipped) and they have not been emailed today. Safe to run any time.
-  .filter((p) => force || (p.delivery_hour <= istHour && p.last_digest_on !== today))
+  // Due = 9 AM India time has come (or passed, if a run was skipped) and they have not been emailed today. Safe to run any time.
+  .filter((p) => force || (istHour >= DELIVERY_HOUR && p.last_digest_on !== today))
   .map((p) => {
     const pr = profOf.get(p.user_id);
     const au = authUsers.get(p.user_id);

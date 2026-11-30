@@ -27,7 +27,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <SettingsTabs
         initial={initial}
         panes={{
-          email: <EmailSettings userId={ctx.userId} email={ctx.email} initialOn={ctx.prefs.email_digest} initialHour={ctx.prefs.delivery_hour} />,
+          email: <EmailSettings userId={ctx.userId} email={ctx.email} initialOn={ctx.prefs.email_digest} />,
           search: <PrefsForm userId={ctx.userId} initial={ctx.prefs} />,
           you: (
             <section className="rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-6">

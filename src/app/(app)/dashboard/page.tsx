@@ -6,11 +6,11 @@ import { PortalSearch } from "@/components/PortalSearch";
 import { SearchNow } from "@/components/SearchNow";
 import { getAppContext } from "@/lib/app-data";
 import { getDemoMatches } from "@/lib/demo";
+import { DELIVERY_LABEL } from "@/lib/delivery";
 import { isFresh } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Your jobs" };
 
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? "AM" : "PM"}`;
 
 function Pill({ href, children, tone = "plain" }: { href: string; children: React.ReactNode; tone?: "plain" | "good" | "brand" }) {
   const tones = { plain: "border-line bg-surface text-ink-2", good: "border-ok/30 bg-ok-soft text-ok", brand: "border-brand/30 bg-brand-soft text-brand" };
@@ -70,7 +70,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         <Pill href="/dashboard" tone={newToday ? "good" : "plain"}>✨ {newToday} new today</Pill>
         <Pill href="/dashboard?tab=saved">🔖 {saved.length} saved</Pill>
-        <Pill href="/settings" tone="brand">{ctx.prefs.email_digest ? `📬 Email at ${hourLabel(ctx.prefs.delivery_hour)} · Change` : "📪 Email is off · Turn on"}</Pill>
+        <Pill href="/settings" tone="brand">{ctx.prefs.email_digest ? `📬 Email daily at ${DELIVERY_LABEL}` : "📪 Email is off · Turn on"}</Pill>
         <Pill href="/settings">⚙️ Edit search</Pill>
       </div>
 
@@ -96,7 +96,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <p className="mx-auto mt-1.5 max-w-sm text-ink-2">
               {showSaved
                 ? "Tap the bookmark on any job to keep it here for later."
-                : `We'll email new jobs at ${hourLabel(ctx.prefs.delivery_hour)}. Want some now? Tap “Find new jobs” above, or try the portals.`}
+                : `We'll email new jobs at ${DELIVERY_LABEL}. Want some now? Tap “Find new jobs” above, or try the portals.`}
             </p>
           </div>
         )}

@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { MultiSelect } from "./MultiSelect";
 import { TitlePicker } from "./TitlePicker";
 import { CITY_OPTIONS } from "@/lib/cities";
+import { DELIVERY_HOUR, DELIVERY_LABEL } from "@/lib/delivery";
 import { TECH_OPTIONS } from "@/lib/jobs/tech";
 import { TITLES } from "@/lib/titles";
 import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
@@ -18,7 +19,7 @@ export interface FlowInitial {
   companyTypes: string[]; tech: string[]; hour: number; notice: string; phone: string;
 }
 
-type StepId = "name" | "titles" | "mode" | "cities" | "years" | "tech" | "companies" | "time" | "notice" | "phone";
+type StepId = "name" | "titles" | "mode" | "cities" | "years" | "tech" | "companies" | "notice" | "phone";
 
 const TECH_GROUPS = new Set(["Software engineering", "DevOps, cloud and security", "Quality", "Data and AI"]);
 const TECH_OPTS = TECH_OPTIONS.map((label) => ({ label, group: "Tech" }));
@@ -27,9 +28,7 @@ const isTechRole = (titles: string[]) => titles.some((t) => TECH_GROUPS.has(TITL
 const MODES = [["remote", "🏠", "Remote", "Work from anywhere"], ["hybrid", "🔀", "Hybrid", "Some days in the office"], ["onsite", "🏢", "On-site", "Full time in the office"]] as const;
 const COMPANY = [["startup", "🚀", "Startups"], ["scaleup", "📈", "Scale-ups"], ["mnc", "🌐", "MNCs"], ["enterprise", "🏢", "Indian enterprises"]] as const;
 const NOTICE = [["immediate", "Right away"], ["15", "Up to 15 days"], ["30", "30 days"], ["60", "60 days"], ["90", "90 days or more"]] as const;
-const HOURS = Array.from({ length: 18 }, (_, i) => i + 5);
 const expText = (y: number, m: number) => [y ? `${y} ${y === 1 ? "year" : "years"}` : "", m ? `${m} ${m === 1 ? "month" : "months"}` : ""].filter(Boolean).join(" ") || "Fresher";
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? "AM" : "PM"}`;
 
 interface Found { id: string; title: string; company: string; location: string; url: string; source: string; tags?: string[]; minYears?: number | null }
 
@@ -38,7 +37,6 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
   const [a, setA] = useState(initial);
   const [years, setYears] = useState<number>(initial.years ?? 3);
   const [months, setMonths] = useState<number>(initial.months ?? 0);
-  const [changeTime, setChangeTime] = useState(false);
   const [idx, setIdx] = useState(0);
   const [done, setDone] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -55,7 +53,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     if (a.modes.includes("hybrid") || a.modes.includes("onsite")) s.push("cities");
     s.push("years");
     if (isTechRole(a.titles)) s.push("tech");
-    s.push("companies", "time", "notice", "phone");
+    s.push("companies", "notice", "phone");
     return s;
   }, [a.modes, a.titles]);
   const step = steps[Math.min(idx, steps.length - 1)];
@@ -81,7 +79,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
       }).eq("id", userId);
       const q = await db.from("preferences").upsert({
         user_id: userId, titles: a.titles, work_modes: a.modes, locations: a.cities, experience_years: years, experience_months: months, levels: levelsForYears(years + months / 12),
-        company_types: a.companyTypes, tech_stack: a.tech, delivery_hour: a.hour, email_digest: true, active: true,
+        company_types: a.companyTypes, tech_stack: a.tech, delivery_hour: DELIVERY_HOUR, email_digest: true, active: true,
         sources: FREE_SOURCE_IDS, updated_at: new Date().toISOString(),
       });
       if (p.error || q.error) { setBusy(false); return setErr("Something went wrong saving that. Please try again."); }
@@ -128,7 +126,6 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     years: { title: <>How long have you worked full time?</>, sub: "Paid, full-time work only. Internships don't count." },
     tech: { title: <>Any tech you want to work with?</>, sub: "Optional. Pick a few and we'll keep jobs that use them. Jobs that don't say which tech they use are still shown." },
     companies: { title: <>Any favourite kind of company?</>, sub: "Totally optional. Skip it and we'll show you everything." },
-    time: { title: <>When should we email your jobs?</>, sub: "We've set 9 AM. Happy with that? Just continue." },
     notice: { title: <>How soon could you join a new job?</>, sub: "Optional. It helps recruiters know when you're free." },
     phone: { title: <>Last one, {first}! Want to add your mobile number?</>, sub: "Optional. 10 digits, no country code. Recruiters can reach you on this, and we never share it without your OK." },
   };
@@ -158,7 +155,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
 
   if (done) {
     const jobs = result?.jobs ?? [];
-    const when = hourLabel(a.hour);
+    const when = DELIVERY_LABEL;
     const links = portalSearchLinks(a.titles[0] ?? "jobs", a.cities[0] ?? "India");
     return (
       <Shell progress={1} label="All set" wide>
@@ -302,26 +299,6 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
                   </button>
                 );
               })}
-            </div>
-          )}
-
-          {step === "time" && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-4 rounded-2xl border border-brand bg-brand-soft p-5">
-                <span className="text-4xl">⏰</span>
-                <div className="flex-1">
-                  <p className="text-3xl font-extrabold tabular-nums">{hourLabel(a.hour)}</p>
-                  <p className="text-sm text-ink-2">Every day, India time</p>
-                </div>
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-brand-ink"><Check size={16} /></span>
-              </div>
-              {changeTime ? (
-                <select className="input !h-12 !w-auto !rounded-xl font-semibold" value={a.hour} onChange={(e) => set("hour", Number(e.target.value))} aria-label="Email time">
-                  {HOURS.map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
-                </select>
-              ) : (
-                <button type="button" className="text-[15px] font-semibold text-brand hover:underline" onClick={() => setChangeTime(true)}>Pick a different time</button>
-              )}
             </div>
           )}
 
