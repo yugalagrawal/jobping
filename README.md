@@ -26,9 +26,10 @@ It is a real product with real users, built end to end as a solo PM-who-codes pr
 - **Daily email at your hour.** Pick 8 AM or any hour (IST). Mail goes out only when there are new matches. One-click unsubscribe.
 - **Instant first results.** Finishing onboarding runs your search immediately and emails the first 25 matches, so day one is never empty.
 - **Honest matching.** Titles understand short forms (PM, SDE, SSE, TPM). Jobs are filtered by the years of experience **written in the job description**: a "7+ years" role is not shown to someone with 4. Too few results? It widens in steps (neighbouring seniority, related titles, other big cities) and always fills up to 25.
+- **A dashboard that stays tidy.** Matches show the date you received them, sort newest or oldest first, and a **Not for me** tab keeps hidden jobs one tap from coming back. Skill and tech-stack filters sharpen results.
 - **One-tap portal searches.** For LinkedIn, Naukri, Indeed, Foundit, Glassdoor, Google Jobs, Wellfound and Instahyre, a button opens each with your search already filled in.
 - **Top 100 companies.** A filterable, weekly-refreshed list of strong employers in India and worldwide, with live open-role counts.
-- **Mobile first.** Designed for phones; no sideways scroll on any page.
+- **Mobile first.** Designed for phones, with an add-to-home-screen prompt after your first results (installable web app).
 
 ## How it works
 
@@ -54,7 +55,7 @@ flowchart LR
 | App | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4 |
 | Auth + data | Supabase: email OTP login, Postgres with row-level security |
 | Scheduling | GitHub Actions (hourly digest, weekly company refresh) |
-| Email | Nodemailer over SMTP, Resend as an alternative |
+| Email | Nodemailer over SMTP: Brevo in production (login codes and the daily digest), Resend as an alternative |
 | Hosting | Vercel |
 
 ## Run it yourself
