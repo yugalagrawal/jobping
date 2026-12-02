@@ -76,6 +76,8 @@ console.log(`fetched ${jobs.length} jobs`, stats);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let sent = 0, failed = 0;
+// A provider-wide limit hits every remaining user too, so stop instead of hammering it. Nothing is recorded, so the next run retries.
+const isLimit = (e: unknown) => /limit exceeded|5\.4\.5|quota|too many/i.test((e as Error).message);
 for (const r of rows) {
   // Not set up yet (no finished onboarding or no job title): never a daily email, at most two friendly nudges.
   if (!(r.onboarded && r.titles.length > 0)) {
@@ -93,6 +95,7 @@ for (const r of rows) {
     } catch (e) {
       failed++;
       console.error(`nudge failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
+      if (isLimit(e)) { console.error("Email provider limit reached: stopping this run, will retry next run."); break; }
       continue;
     }
     await db.from("preferences").update({ nudges_sent: n + 1, last_nudge_on: today, last_digest_on: today }).eq("user_id", r.user_id);
@@ -117,6 +120,7 @@ for (const r of rows) {
   } catch (e) {
     failed++;
     console.error(`email failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
+    if (isLimit(e)) { console.error("Email provider limit reached: stopping this run, will retry next run."); break; }
     continue; // not recorded, so the next run tries again
   }
   if (fresh.length) {
