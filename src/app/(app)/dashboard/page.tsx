@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MatchCard, type MatchRow } from "@/components/MatchCard";
+import { AddToHomeScreen } from "@/components/AddToHomeScreen";
 import { PortalSearch } from "@/components/PortalSearch";
 import { SearchNow } from "@/components/SearchNow";
 import { getAppContext } from "@/lib/app-data";
@@ -17,8 +18,8 @@ function Pill({ href, children, tone = "plain" }: { href: string; children: Reac
   return <Link href={href} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors hover:border-brand/50 ${tones[tone]}`}>{children}</Link>;
 }
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string; sort?: string }> }) {
+  const { tab, sort } = await searchParams;
   const ctx = await getAppContext();
   if (!ctx.onboarded) redirect("/onboarding");
   if (ctx.prefs.titles.length === 0) {
@@ -39,21 +40,27 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       .from("matches")
       .select("job_id, status, created_at, jobs(title, company, location, url, source, remote, posted_at, tags, min_years)")
       .eq("user_id", ctx.userId)
-      .neq("status", "dismissed")
       .order("created_at", { ascending: false })
       .limit(100);
     all = ((data ?? []) as unknown as MatchRow[]).filter((m) => m.jobs);
   }
 
+  const hidden = all.filter((m) => m.status === "dismissed");
+  all = all.filter((m) => m.status !== "dismissed");
   const saved = all.filter((m) => m.status === "saved");
   const newToday = all.filter((m) => m.status === "new" && isFresh(m.created_at)).length;
   const showSaved = tab === "saved";
-  const list = showSaved ? saved : all;
+  const showHidden = tab === "hidden";
+  const oldestFirst = sort === "oldest";
+  const base = showHidden ? hidden : showSaved ? saved : all;
+  // Newest received first by default; "oldest" flips it.
+  const list = [...base].sort((a, b) => (Date.parse(b.created_at) - Date.parse(a.created_at)) * (oldestFirst ? -1 : 1));
+  const qs = (o: { tab?: string; sort?: string }) => { const q = new URLSearchParams(); if (o.tab) q.set("tab", o.tab); if (o.sort) q.set("sort", o.sort); const t = q.toString(); return `/dashboard${t ? `?${t}` : ""}`; };
   const first = ctx.profile.full_name.trim().split(/\s+/)[0];
   const where = [...ctx.prefs.work_modes.includes("remote") ? ["Remote"] : [], ...ctx.prefs.locations].slice(0, 3).join(", ");
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
@@ -74,6 +81,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Pill href="/settings">⚙️ Edit search</Pill>
       </div>
 
+      {/* After the first results: offer the home-screen shortcut (phones only) */}
+      {all.length > 0 && <AddToHomeScreen />}
+
       {/* The big portals, one tap, with your search ready */}
       <PortalSearch titles={ctx.prefs.titles} cities={ctx.prefs.locations} />
 
@@ -81,20 +91,31 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <section>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Your matches</h2>
-          <div className="inline-flex rounded-full border border-line bg-surface p-1 text-sm font-semibold" role="tablist">
-            <Link role="tab" aria-selected={!showSaved} href="/dashboard" className={`rounded-full px-4 py-1.5 transition-colors ${!showSaved ? "bg-brand text-brand-ink" : "text-ink-2 hover:text-ink"}`}>All {all.length}</Link>
-            <Link role="tab" aria-selected={showSaved} href="/dashboard?tab=saved" className={`rounded-full px-4 py-1.5 transition-colors ${showSaved ? "bg-brand text-brand-ink" : "text-ink-2 hover:text-ink"}`}>Saved {saved.length}</Link>
+          <div className="inline-flex max-w-full overflow-x-auto rounded-full border border-line bg-surface p-1 text-sm font-semibold" role="tablist">
+            {([["All", all.length, undefined, !showSaved && !showHidden], ["Saved", saved.length, "saved", showSaved], ["Not for me", hidden.length, "hidden", showHidden]] as const).map(([label, n, t, on]) => (
+              <Link key={label} role="tab" aria-selected={on} href={qs({ tab: t, sort: oldestFirst ? "oldest" : undefined })} className={`whitespace-nowrap rounded-full px-3.5 py-1.5 transition-colors sm:px-4 ${on ? "bg-brand text-brand-ink" : "text-ink-2 hover:text-ink"}`}>{label} {n}</Link>
+            ))}
           </div>
         </div>
+        {base.length > 1 && (
+          <div className="-mt-1 mb-3 flex items-center gap-2 text-sm">
+            <span className="text-ink-2">Date received:</span>
+            {([["Newest", false], ["Oldest", true]] as const).map(([label, old]) => (
+              <Link key={label} href={qs({ tab: showSaved ? "saved" : showHidden ? "hidden" : undefined, sort: old ? "oldest" : undefined })} aria-current={oldestFirst === old} className={`rounded-full border px-3 py-1 font-semibold transition-colors ${oldestFirst === old ? "border-brand/40 bg-brand-soft text-brand" : "border-line bg-surface text-ink-2 hover:text-ink"}`}>{label}</Link>
+            ))}
+          </div>
+        )}
 
         {list.length ? (
-          <div className="space-y-3.5">{list.map((m, i) => <MatchCard key={m.job_id} m={m} userId={ctx.userId} index={i} />)}</div>
+          <div className="space-y-3.5">{list.map((m, i) => <MatchCard key={m.job_id} m={m} userId={ctx.userId} index={i} inHiddenTab={showHidden} />)}</div>
         ) : (
           <div className="rounded-3xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-            <p className="text-4xl">{showSaved ? "🔖" : "🔎"}</p>
-            <p className="mt-3 text-lg font-bold">{showSaved ? "Nothing saved yet" : "No matches yet"}</p>
+            <p className="text-4xl">{showHidden ? "🙈" : showSaved ? "🔖" : "🔎"}</p>
+            <p className="mt-3 text-lg font-bold">{showHidden ? "Nothing hidden" : showSaved ? "Nothing saved yet" : "No matches yet"}</p>
             <p className="mx-auto mt-1.5 max-w-sm text-ink-2">
-              {showSaved
+              {showHidden
+                ? "Jobs you tap “Not for me” on move here. You can bring them back any time."
+                : showSaved
                 ? "Tap the bookmark on any job to keep it here for later."
                 : `We'll email new jobs at ${DELIVERY_LABEL}. Want some now? Tap “Find new jobs” above, or try the portals.`}
             </p>

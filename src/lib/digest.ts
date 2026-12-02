@@ -113,7 +113,7 @@ for (const r of rows) {
   const unsub = unsubscribeUrl(SITE, r.user_id);
   const label = r.titles.slice(0, 2).join(" / ") || "matching";
   const mail = fresh.length
-    ? digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: label })
+    ? digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, skillsHint: !r.tech_stack?.length })
     : quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: label });
   try {
     await sendEmail({ to: r.email, ...mail, unsubscribeUrl: unsub });

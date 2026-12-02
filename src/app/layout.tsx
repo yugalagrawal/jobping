@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   title: { default: "JobPing — new jobs, matched to you, in your inbox every morning", template: "%s · JobPing" },
   description:
     "Tell JobPing what job you want once. It searches company career pages and remote job boards every day and emails you only the matches, at the time you choose.",
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "JobPing", statusBarStyle: "default" },
   openGraph: { title: "JobPing", description: "Your daily job matches, by email.", type: "website" },
 };
 

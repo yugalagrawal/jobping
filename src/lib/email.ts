@@ -76,8 +76,8 @@ export function validUnsubscribe(userId: string, sig: string) {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; unsubscribe: string; searchLabel: string }) {
-  const { name, jobs, siteUrl, unsubscribe, searchLabel } = opts;
+export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; unsubscribe: string; searchLabel: string; skillsHint?: boolean }) {
+  const { name, jobs, siteUrl, unsubscribe, searchLabel, skillsHint } = opts;
   const first = name.trim().split(/\s+/)[0] || "there";
   const n = jobs.length;
   const subject = `${n} new ${searchLabel} job${n === 1 ? "" : "s"} for you today`;
@@ -100,6 +100,7 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
     <p style="font-size:15px;color:#4a4f63;margin:0">Matched to your search for <b>${esc(searchLabel)}</b>.</p>
   </td></tr>
   <tr><td style="padding:8px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>
+  ${skillsHint ? `<tr><td style="padding:4px 28px 20px"><div style="background:#eef0ff;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;color:#34385a"><b>Want sharper matches?</b> Add filters like your skills or tech stack, and words to leave out, so you only see jobs that fit.<br><a href="${siteUrl}/settings" style="display:inline-block;margin-top:8px;color:#4338ca;font-weight:700">Add skill filters</a></div></td></tr>` : ""}
   <tr><td style="padding:20px 28px 28px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
     <a href="${siteUrl}/dashboard" style="color:#4338ca">See all matches</a> · <a href="${siteUrl}/settings" style="color:#4338ca">Change your search or time</a><br>
     You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
@@ -109,6 +110,7 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
   const text = [
     `Hi ${first}, ${n} new job${n === 1 ? "" : "s"} for you (${searchLabel}):`, "",
     ...jobs.map((j) => `${j.title}\n${j.company} · ${j.location || "Remote"}${j.tags?.length ? `\n${j.tags.slice(0, 6).join(", ")}` : ""}\n${j.url}\n`),
+    ...(skillsHint ? [`Want sharper matches? Add skill filters (skills, tech stack, words to leave out): ${siteUrl}/settings`, ""] : []),
     `See all matches: ${siteUrl}/dashboard`,
     `Change your search or time: ${siteUrl}/settings`,
     `Unsubscribe: ${unsubscribe}`,
