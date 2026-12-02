@@ -13,9 +13,13 @@ export function SiteFooter() {
         </div>
         <div className="space-y-2 text-sm">
           <p className="font-semibold">Product</p>
-          <Link className="block text-ink-2 hover:text-ink" href="/#how">How it works</Link>
+          {/* Plain anchor on purpose: Next's Link does not re-scroll when the hash is already in the URL. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="block text-ink-2 hover:text-ink" href="/#how">How it works</a>
           <Link className="block text-ink-2 hover:text-ink" href="/companies">Top 100 companies</Link>
-          <Link className="block text-ink-2 hover:text-ink" href="/#sources">Sources</Link>
+          {/* Plain anchor on purpose: Next's Link does not re-scroll when the hash is already in the URL. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="block text-ink-2 hover:text-ink" href="/#sources">Sources</a>
         </div>
         <div className="space-y-2 text-sm">
           <p className="font-semibold">Legal</p>

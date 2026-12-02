@@ -39,7 +39,9 @@ export default function Home() {
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link href="/signup" className="btn btn-primary h-12 px-6 text-base">Start free <ArrowRight size={18} /></Link>
-                <Link href="/#how" className="btn btn-ghost h-12 px-6 text-base">See how it works</Link>
+                {/* Plain anchor on purpose: Next's Link does not re-scroll when the hash is already in the URL. */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a href="/#how" className="btn btn-ghost h-12 px-6 text-base">See how it works</a>
               </div>
               <p className="mt-4 text-sm text-ink-3">Free to start. No credit card.</p>
             </div>
