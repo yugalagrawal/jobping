@@ -1,7 +1,5 @@
 "use client";
 import { Bookmark, ExternalLink, EyeOff, Home, MapPin, Undo2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { createClient } from "@/lib/supabase/client";
 import { SOURCE_LABEL } from "@/lib/sources";
@@ -15,15 +13,15 @@ export interface MatchRow {
 /** The day this job reached the user, in India time so server and browser always agree. */
 const received = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 
-export function MatchCard({ m, userId, index = 0, inHiddenTab = false }: { m: MatchRow; userId: string; index?: number; inHiddenTab?: boolean }) {
-  const router = useRouter();
-  const [status, setStatus] = useState(m.status);
+/** Controlled: the board owns each job's status so tabs and counts change instantly with no page reload. */
+export function MatchCard({ m, status, onStatus, userId, index = 0, inHiddenTab = false }: { m: MatchRow; status: string; onStatus: (s: string) => void; userId: string; index?: number; inHiddenTab?: boolean }) {
   const j = m.jobs;
   const isNew = isFresh(m.created_at) && status === "new";
   async function set(s: string) {
-    setStatus(s);
-    await createClient().from("matches").update({ status: s }).eq("user_id", userId).eq("job_id", m.job_id);
-    router.refresh(); // update the tab counts
+    const before = status;
+    onStatus(s); // instant on screen
+    const { error } = await createClient().from("matches").update({ status: s }).eq("user_id", userId).eq("job_id", m.job_id);
+    if (error) onStatus(before); // could not save: put it back
   }
   // Hidden jobs leave every tab except "Not for me"; bringing one back removes it from there.
   if (inHiddenTab ? status !== "dismissed" : status === "dismissed") return null;
