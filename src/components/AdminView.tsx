@@ -1,4 +1,5 @@
 import { AdminLogout } from "@/components/AdminLogout";
+import { AdminUsers } from "@/components/AdminUsers";
 import type { Day, Stats } from "@/lib/admin-stats";
 
 const n = (x: number) => x.toLocaleString("en-IN");
@@ -61,21 +62,18 @@ export function AdminView({ s }: { s: Stats }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Total users" value={n(s.users.total)} sub={`${n(s.users.verified)} verified`} />
-        <Tile label="New this week" value={n(s.users.last7)} sub={`${n(s.users.last30)} in 30 days`} />
-        <Tile label="Finished setup" value={n(s.users.onboarded)} sub={s.users.total ? `${pct(s.users.onboarded / s.users.total)} of users` : undefined} />
-        <Tile label="Getting the daily email" value={n(s.users.emailOn)} sub={`${n(s.users.premium)} premium`} />
-      </div>
+      <AdminUsers s={s} />
 
-      {e && (
+      <section className="space-y-3">
+        <h2 className="text-xl font-extrabold tracking-tight">Emails &amp; login codes · today</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tile label="Emails sent today" value={n(e.todaySent)} sub={`${n(e.sent7)} in 7 days`} />
-          <Tile label="Failed (7 days)" value={n(e.failed7)} sub={`${n(e.todayFailed)} today`} tone={e.failed7 ? "bad" : "ok"} />
-          <Tile label="Open rate (7 days)" value={pct(e.openRate7)} sub={`${n(e.opened7)} of ${n(e.sent7)} opened`} />
-          <Tile label="Jobs sent today" value={n(s.matches.sentToday)} sub={`${n(s.matches.total)} all time`} />
+          <Tile label="Login codes requested" value={n(s.otp.requestedToday)} sub={`${n(s.otp.loginsToday)} signed in today`} />
+          <Tile label="Job emails sent" value={e ? n(e.jobToday) : "–"} sub={e ? `${n(s.matches.sentToday)} jobs inside them` : undefined} />
+          <Tile label="Failed emails" value={e ? n(e.todayFailed) : "–"} sub={e ? `${n(e.failed7)} in 7 days` : undefined} tone={e && e.todayFailed ? "bad" : "ok"} />
+          <Tile label="Job email open rate" value={pct(e?.jobOpenRate7 ?? null)} sub={e ? `${n(e.jobOpened7)} of ${n(e.jobSent7)} opened · last 7 days` : undefined} />
         </div>
-      )}
+        <p className="text-xs text-ink-3">Login codes: Supabase keeps no send log, so this counts people whose latest code was requested today (one per person). Job emails are the daily, first-results and nothing-new emails; setup reminders are counted separately below. Open rate only counts job emails, never login codes.</p>
+      </section>
 
       <div className="grid gap-5 md:grid-cols-2">
         <Card title="New sign-ups"><Bars data={s.users.signupsByDay} aLabel="sign-ups" /></Card>

@@ -205,3 +205,4 @@ alter table public.email_log enable row level security;
 
 -- Migration 008: unused columns dropped (notice_period, search_urgency on profiles; min_salary, salary_currency,
 -- salary_period, company_sizes, exclude_keywords on preferences). The create-table blocks above still list them for history.
+grant all on public.email_log to service_role;

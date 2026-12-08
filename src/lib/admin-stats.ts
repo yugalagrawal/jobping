@@ -5,14 +5,21 @@ const IST = 5.5 * 3_600_000;
 const istDay = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10);
 
 export interface Day { day: string; a: number; b: number }
+export interface UserRow {
+  name: string; email: string; joined: number; lastSignIn: number | null; onboarded: boolean;
+  last: { at: string; kind: string; status: string; opened: boolean } | null;
+}
 export interface Stats {
   generatedAt: string;
+  otp: { requestedToday: number; loginsToday: number; signupsToday: number };
+  userList: UserRow[];
   users: { total: number; verified: number; last7: number; last30: number; onboarded: number; withTitles: number; emailOn: number; premium: number; signupsByDay: Day[] };
   jobs: { total: number; bySource: { name: string; n: number }[] };
   matches: { total: number; sentToday: number; saved: number; applied: number; hidden: number };
   emailError?: string;
   email: null | {
     todaySent: number; todayFailed: number; failed24h: number;
+    jobToday: number; jobOpenedToday: number; jobSent7: number; jobOpened7: number; jobOpenRate7: number | null; jobFailedToday: number;
     sent7: number; failed7: number; opened7: number; openRate7: number | null;
     byKind: { kind: string; sent: number; failed: number; opened: number }[];
     byDay: Day[]; recentFailures: { at: string; kind: string; error: string }[]; usersEmailed: number;
@@ -40,15 +47,19 @@ export async function loadStats(): Promise<Stats> {
     }
   }
 
-  const authUsers: { created: number; verified: boolean }[] = [];
+  const authUsers: { id: string; email: string; created: number; verified: boolean; signIn: number | null; codeAt: number | null }[] = [];
   for (let page = 1; ; page++) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
-    for (const u of data.users) authUsers.push({ created: new Date(u.created_at).getTime(), verified: !!u.email_confirmed_at || !!u.last_sign_in_at });
+    for (const u of data.users) {
+      const ts = [u.recovery_sent_at, u.confirmation_sent_at].filter(Boolean).map((x) => new Date(x as string).getTime());
+      authUsers.push({ id: u.id, email: u.email ?? "", created: new Date(u.created_at).getTime(), verified: !!u.email_confirmed_at || !!u.last_sign_in_at,
+        signIn: u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : null, codeAt: ts.length ? Math.max(...ts) : null });
+    }
     if (data.users.length < 1000) break;
   }
   const [profiles, prefs] = await Promise.all([
-    all<{ onboarded: boolean | null; plan: string | null }>("profiles", "onboarded, plan"),
+    all<{ id: string; full_name: string | null; onboarded: boolean | null; plan: string | null }>("profiles", "id, full_name, onboarded, plan"),
     all<{ titles: string[] | null; email_digest: boolean; active: boolean }>("preferences", "titles, email_digest, active"),
   ]);
 
@@ -64,10 +75,20 @@ export async function loadStats(): Promise<Stats> {
 
   // Email log (needs migration 007). If the table is not there yet, the dashboard says so instead of failing.
   let email: Stats["email"] = null;
-  const since = new Date(now - 14 * 86_400_000).toISOString();
-  const { data: logs, error: logErr } = await db.from("email_log").select("user_id, kind, status, error, created_at, opened_at").gte("created_at", since).order("created_at", { ascending: false }).limit(5000);
+  type LogRow = { user_id: string | null; kind: string; status: string; error: string | null; created_at: string; opened_at: string | null };
+  const since = new Date(now - 90 * 86_400_000).toISOString();
+  const allLogs: LogRow[] = [];
+  let logErr: { code?: string; message: string } | null = null;
+  for (let from = 0; ; from += 1000) { // the API returns at most 1000 rows per request
+    const { data, error } = await db.from("email_log").select("user_id, kind, status, error, created_at, opened_at").gte("created_at", since).order("created_at", { ascending: false }).range(from, from + 999);
+    if (error) { logErr = error; break; }
+    allLogs.push(...(data as LogRow[]));
+    if (data.length < 1000) break;
+  }
+  const lastByUser = new Map<string, LogRow>(); // newest first, so the first one seen is the latest
+  for (const r of allLogs) if (r.user_id && !lastByUser.has(r.user_id)) lastByUser.set(r.user_id, r);
   if (!logErr) {
-    const rows = (logs ?? []) as { user_id: string | null; kind: string; status: string; error: string | null; created_at: string; opened_at: string | null }[];
+    const rows = allLogs.filter((r) => Date.parse(r.created_at) >= now - 14 * 86_400_000);
     const t = (r: { created_at: string }) => Date.parse(r.created_at);
     const sentRows = rows.filter((r) => r.status === "sent");
     const failRows = rows.filter((r) => r.status === "failed");
@@ -76,7 +97,15 @@ export async function loadStats(): Promise<Stats> {
     const opened7 = sent7.filter((r) => r.opened_at).length;
     const byDay = new Map(days14.map((d) => [d, { a: 0, b: 0 }]));
     for (const r of rows) { const e = byDay.get(istDay(t(r))); if (e) { if (r.status === "sent") e.a++; else e.b++; } }
+    const JOB = ["digest", "first", "quiet"];
+    const jobSent = sentRows.filter((r) => JOB.includes(r.kind));
+    const jobToday = jobSent.filter((r) => t(r) >= todayStart);
+    const job7 = jobSent.filter((r) => t(r) >= w7);
     email = {
+      jobToday: jobToday.length, jobOpenedToday: jobToday.filter((r) => r.opened_at).length,
+      jobSent7: job7.length, jobOpened7: job7.filter((r) => r.opened_at).length,
+      jobOpenRate7: job7.length ? job7.filter((r) => r.opened_at).length / job7.length : null,
+      jobFailedToday: failRows.filter((r) => JOB.includes(r.kind) && t(r) >= todayStart).length,
       todaySent: sentRows.filter((r) => t(r) >= todayStart).length,
       todayFailed: failRows.filter((r) => t(r) >= todayStart).length,
       failed24h: failRows.filter((r) => t(r) >= now - 86_400_000).length,
@@ -92,7 +121,20 @@ export async function loadStats(): Promise<Stats> {
     };
   }
 
+  const prof = new Map(profiles.map((p) => [p.id, p]));
+  const userList: UserRow[] = authUsers.map((u) => {
+    const p = prof.get(u.id), l = lastByUser.get(u.id);
+    return { name: (p?.full_name ?? "").trim(), email: u.email, joined: u.created, lastSignIn: u.signIn, onboarded: !!p?.onboarded,
+      last: l ? { at: l.created_at, kind: l.kind, status: l.status, opened: !!l.opened_at } : null };
+  }).sort((a, b) => b.joined - a.joined);
+
   return {
+    userList,
+    otp: {
+      requestedToday: authUsers.filter((u) => (u.codeAt ?? 0) >= todayStart).length,
+      loginsToday: authUsers.filter((u) => (u.signIn ?? 0) >= todayStart).length,
+      signupsToday: authUsers.filter((u) => u.created >= todayStart).length,
+    },
     emailError: logErr ? `${logErr.code ?? ""} ${logErr.message}`.trim() : undefined,
     generatedAt: new Date().toISOString(),
     users: {

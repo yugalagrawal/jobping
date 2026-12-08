@@ -13,3 +13,5 @@ create table if not exists public.email_log (
 );
 create index if not exists email_log_created on public.email_log (created_at desc);
 alter table public.email_log enable row level security;
+
+grant all on public.email_log to service_role;
