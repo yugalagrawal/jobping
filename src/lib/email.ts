@@ -76,19 +76,54 @@ export function validUnsubscribe(userId: string, sig: string) {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; unsubscribe: string; searchLabel: string; skillsHint?: boolean }) {
-  const { name, jobs, siteUrl, unsubscribe, searchLabel, skillsHint } = opts;
+/** A job sent in an earlier email, shown at the bottom so people can find it again. */
+export interface PastJob { title: string; company: string; location: string | null; url: string }
+
+/** "Jobs we already sent in your past emails" list (up to 5) and the dashboard button. Used at the end of the job email and the nothing-new email. */
+function pastBlock(past: PastJob[], siteUrl: string) {
+  const list = past.slice(0, 5);
+  const items = list.map((p) => `
+    <tr><td style="padding:10px 0;border-top:1px solid #f0eee9">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td valign="middle" style="padding-right:12px">
+          <div style="font-size:14px;font-weight:700;line-height:1.35;color:#14161f">${esc(p.title)}</div>
+          <div style="font-size:13px;color:#7b8096;margin-top:1px">${esc(p.company)}${p.location ? ` · ${esc(p.location.slice(0, 50))}` : ""}</div>
+        </td>
+        <td valign="middle" align="right" style="white-space:nowrap">
+          <a href="${esc(p.url)}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;padding:7px 12px;border-radius:8px">View &amp; apply</a>
+        </td>
+      </tr></table>
+    </td></tr>`).join("");
+  const html = `<tr><td style="padding:8px 28px 4px;border-top:1px solid #e7e4de">
+    ${list.length ? `<div style="font-size:15px;font-weight:700;color:#14161f;margin:14px 0 4px">Jobs we already sent in your past emails</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>` : ""}
+    <a href="${siteUrl}/dashboard" style="display:inline-block;margin:${list.length ? 14 : 16}px 0 16px;background:#ffffff;color:#4338ca;border:2px solid #4338ca;text-decoration:none;font-weight:700;font-size:14px;padding:9px 18px;border-radius:9px">${list.length ? "See all past matches" : "Open my dashboard"}</a>
+  </td></tr>`;
+  const text = [...(list.length ? ["Jobs we already sent in your past emails:", ...list.map((p) => `- ${p.title}, ${p.company}: ${p.url}`), ""] : []), `${list.length ? "See all past matches" : "Open my dashboard"}: ${siteUrl}/dashboard`];
+  return { html, text };
+}
+
+const settingsLine = (siteUrl: string) => `<a href="${siteUrl}/settings" style="color:#4338ca">Edit my job alerts</a> · `;
+
+export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; unsubscribe: string; searchLabel: string; skillsHint?: boolean; past?: PastJob[] }) {
+  const { name, jobs, siteUrl, unsubscribe, searchLabel, skillsHint, past = [] } = opts;
+  const pb = pastBlock(past, siteUrl);
   const first = name.trim().split(/\s+/)[0] || "there";
   const n = jobs.length;
   const subject = `${n} new ${searchLabel} job${n === 1 ? "" : "s"} for you today`;
 
   const rows = jobs.map((j) => `
     <tr><td style="padding:16px 0;border-top:1px solid #e7e4de">
-      <div style="font-size:17px;font-weight:700;line-height:1.3;color:#14161f">${esc(j.title)}</div>
-      <div style="font-size:15px;color:#4a4f63;margin-top:2px">${esc(j.company)} · ${esc((j.location || "Remote").slice(0, 60))}</div>
-      <div style="font-size:13px;color:#7b8096;margin-top:2px">${esc(SOURCE_LABEL[j.source] ?? j.source)}${j.minYears ? ` · ${j.minYears}+ yrs` : ""}</div>
-      ${j.tags?.length ? `<div style="margin-top:8px">${j.tags.slice(0, 6).map((t) => `<span style="display:inline-block;background:#eef0ff;color:#4338ca;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;margin:0 4px 4px 0">${esc(t)}</span>`).join("")}</div>` : ""}
-      <a href="${esc(j.url)}" style="display:inline-block;margin-top:10px;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:9px">View &amp; apply</a>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td valign="top" style="padding-right:12px">
+          <div style="font-size:17px;font-weight:700;line-height:1.3;color:#14161f">${esc(j.title)}</div>
+          <div style="font-size:15px;color:#4a4f63;margin-top:2px">${esc(j.company)} · ${esc((j.location || "Remote").slice(0, 60))}</div>
+          <div style="font-size:13px;color:#7b8096;margin-top:2px">${esc(SOURCE_LABEL[j.source] ?? j.source)}${j.minYears ? ` · ${j.minYears}+ yrs` : ""}</div>
+          ${j.tags?.length ? `<div style="margin-top:8px">${j.tags.slice(0, 6).map((t) => `<span style="display:inline-block;background:#eef0ff;color:#4338ca;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;margin:0 4px 4px 0">${esc(t)}</span>`).join("")}</div>` : ""}
+        </td>
+        <td valign="middle" align="right" style="white-space:nowrap">
+          <a href="${esc(j.url)}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:9px 14px;border-radius:9px">View &amp; apply</a>
+        </td>
+      </tr></table>
     </td></tr>`).join("");
 
   const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
@@ -100,48 +135,98 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
     <p style="font-size:15px;color:#4a4f63;margin:0">Matched to your search for <b>${esc(searchLabel)}</b>.</p>
   </td></tr>
   <tr><td style="padding:8px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>
-  ${skillsHint ? `<tr><td style="padding:4px 28px 20px"><div style="background:#eef0ff;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;color:#34385a"><b>Want sharper matches?</b> Add filters like your skills or tech stack, and words to leave out, so you only see jobs that fit.<br><a href="${siteUrl}/settings" style="display:inline-block;margin-top:8px;color:#4338ca;font-weight:700">Add skill filters</a></div></td></tr>` : ""}
-  <tr><td style="padding:20px 28px 28px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
-    <a href="${siteUrl}/dashboard" style="color:#4338ca">See all matches</a> · <a href="${siteUrl}/settings" style="color:#4338ca">Change your search or time</a><br>
-    You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
+  ${skillsHint ? `<tr><td style="padding:4px 28px 20px"><div style="background:#eef0ff;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;color:#34385a"><b>Want sharper matches?</b> Add your tech stack so you only see jobs that mention it.<br><a href="${siteUrl}/settings" style="display:inline-block;margin-top:8px;color:#4338ca;font-weight:700">Add my tech stack</a></div></td></tr>` : ""}
+  ${pb.html}
+  <tr><td style="padding:16px 28px 26px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
+    ${settingsLine(siteUrl)}You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
   </td></tr>
   </table></td></tr></table></body></html>`;
 
   const text = [
     `Hi ${first}, ${n} new job${n === 1 ? "" : "s"} for you (${searchLabel}):`, "",
     ...jobs.map((j) => `${j.title}\n${j.company} · ${j.location || "Remote"}${j.tags?.length ? `\n${j.tags.slice(0, 6).join(", ")}` : ""}\n${j.url}\n`),
-    ...(skillsHint ? [`Want sharper matches? Add skill filters (skills, tech stack, words to leave out): ${siteUrl}/settings`, ""] : []),
-    `See all matches: ${siteUrl}/dashboard`,
-    `Change your search or time: ${siteUrl}/settings`,
+    ...(skillsHint ? [`Want sharper matches? Add your tech stack: ${siteUrl}/settings`, ""] : []),
+    ...pb.text, "",
+    `Edit my job alerts: ${siteUrl}/settings`,
     `Unsubscribe: ${unsubscribe}`,
   ].join("\n");
 
   return { subject, html, text };
 }
 
-/** Sent on days with nothing new, so people always hear from us and know the service is alive. */
-export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: string; searchLabel: string; needsTitles?: boolean }) {
-  const { name, siteUrl, unsubscribe, searchLabel } = opts;
-  const first = name.trim().split(/\s+/)[0] || "there";
-  if (opts.needsTitles) {
-    const subject = "Finish setting up JobPing to get jobs in your inbox";
-    const link = `${siteUrl}/dashboard`;
-    const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+/** Reminder for people who signed up but have not finished setup. Styled like the landing page: soft purple hero, an example inbox, two steps, one big button. */
+function setupReminder({ first, siteUrl, unsubscribe }: { first: string; siteUrl: string; unsubscribe: string }) {
+  const subject = "Finish setting up JobPing to get jobs in your inbox";
+  const link = `${siteUrl}/dashboard`;
+  const font = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif";
+  const example = [["G", "Google", "Product Manager", "Bengaluru", "#e8f0fe", "#1a56db"], ["F", "Flipkart", "Senior Product Manager", "Bengaluru", "#fff3d6", "#b7791f"], ["R", "Razorpay", "Product Manager, Growth", "Remote", "#e6f4ea", "#1e7e34"]]
+    .map(([l, co, title, loc, bg, fg]) => `
+      <tr><td style="padding:0 0 10px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #e7e4de;border-radius:14px"><tr>
+          <td width="56" valign="middle" style="padding:12px 0 12px 12px"><div style="width:40px;height:40px;line-height:40px;text-align:center;border-radius:10px;background:${bg};color:${fg};font-weight:800;font-size:17px">${l}</div></td>
+          <td valign="middle" style="padding:12px 10px">
+            <div style="font-size:15px;font-weight:700;color:#14161f;line-height:1.3">${title}</div>
+            <div style="font-size:13px;color:#7b8096;margin-top:2px">${co} · ${loc}</div>
+          </td>
+          <td valign="middle" align="right" style="padding:12px 12px 12px 0;white-space:nowrap"><span style="display:inline-block;background:#4338ca;color:#ffffff;font-weight:600;font-size:12px;padding:7px 11px;border-radius:8px">View &amp; apply</span></td>
+        </tr></table>
+      </td></tr>`).join("");
+  const step = (n: number, title: string, body: string) => `
+      <tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td width="48" valign="top"><div style="width:34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:#eef0ff;color:#4338ca;font-weight:800;font-size:15px">${n}</div></td>
+        <td valign="top"><div style="font-size:16px;font-weight:700;color:#14161f;line-height:1.3">${title}</div><div style="font-size:14px;line-height:1.55;color:#4a4f63;margin-top:2px">${body}</div></td>
+      </tr></table></td></tr>`;
+  const button = `<a href="${link}" style="display:inline-block;background:#4338ca;background-image:linear-gradient(135deg,#4338ca,#6d5ef0);color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:15px 30px;border-radius:12px">Finish setting up &rarr;</a>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f2fb;font-family:${font}">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e7e4de;border-radius:16px">
-  <tr><td style="padding:28px">
-    <div style="font-size:15px;font-weight:700;color:#4338ca">JobPing</div>
-    <h1 style="font-size:22px;line-height:1.3;margin:10px 0 8px;color:#14161f">Hi ${esc(first)}, you're one step away</h1>
-    <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 18px">Tell us the job you're looking for, like Software Engineer or Product Manager. It takes about two minutes, and from the next morning the new jobs that match you land in your inbox.</p>
-    <a href="${link}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">Finish setting up</a>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:22px;overflow:hidden;border:1px solid #e3def5">
+  <tr><td style="background:#efecff;background-image:linear-gradient(160deg,#e9e5ff,#fbf1f8);padding:30px 30px 34px">
+    <div style="font-size:19px;font-weight:800;color:#4338ca;letter-spacing:-0.3px">&#9992;&#65039; JobPing</div>
+    <div style="font-size:20px;font-weight:700;color:#14161f;margin-top:22px">Hi ${esc(first)},</div>
+    <div style="display:inline-block;margin-top:12px;background:#ffffff;border:1px solid #d9d3f7;color:#4338ca;font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px">You&#39;re one step away</div>
+    <h1 style="font-size:32px;line-height:1.12;letter-spacing:-0.8px;margin:14px 0 12px;color:#14161f">Stop searching.<br><span style="color:#4338ca">Get pinged</span> when the right job appears.</h1>
+    <p style="font-size:16px;line-height:1.6;color:#4a4f63;margin:0 0 22px">You signed up but haven&#39;t told us what job you want yet. Set it up once, it takes about two minutes, and every morning we email you only the new jobs that fit.</p>
+    ${button}
+    <div style="font-size:13px;color:#7b8096;margin-top:12px">Free. No credit card.</div>
   </td></tr>
-  <tr><td style="padding:18px 28px 26px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
+  <tr><td style="padding:30px 30px 6px">
+    <div style="font-size:13px;font-weight:700;color:#7b8096;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:12px">Here&#39;s what lands in your inbox</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6fb;border-radius:16px"><tr><td style="padding:14px 14px 4px">
+      <div style="font-size:13px;font-weight:700;color:#4338ca;margin:0 0 10px 2px">&#128236; New jobs, every morning at 9 AM</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${example}</table>
+    </td></tr></table>
+    <div style="font-size:12px;color:#9aa0b4;margin:8px 0 0 2px">Example jobs, to show how it looks.</div>
+  </td></tr>
+  <tr><td style="padding:24px 30px 4px">
+    <div style="font-size:20px;font-weight:800;letter-spacing:-0.4px;color:#14161f;margin-bottom:16px">Two steps, then it runs itself</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${step(1, "Tell us what you want", "Job titles, cities, remote or office, and your experience.")}
+      ${step(2, "Wake up to matches", "Every day at 9 AM we email only new jobs that fit, each with a direct apply link.")}
+    </table>
+  </td></tr>
+  <tr><td align="center" style="padding:8px 30px 32px">${button}</td></tr>
+  <tr><td style="padding:18px 30px 26px;border-top:1px solid #ece9f5;font-size:13px;line-height:1.6;color:#7b8096">
     You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
   </td></tr>
   </table></td></tr></table></body></html>`;
-    const text = [`Hi ${first}, you're one step away.`, "", "Tell us the job you're looking for, like Software Engineer or Product Manager. It takes about two minutes, and from the next morning the new jobs that match you land in your inbox.", link, "", `Unsubscribe: ${unsubscribe}`].join("\n");
-    return { subject, html, text };
-  }
+  const text = [
+    `Hi ${first},`, "",
+    "You're one step away. Stop searching. Get pinged when the right job appears.", "",
+    "You signed up but haven't told us what job you want yet. Set it up once (about two minutes) and every morning we email you only the new jobs that fit.", "",
+    "1. Tell us what you want: job titles, cities, remote or office, and your experience.",
+    "2. Wake up to matches: every day at 9 AM, only new jobs that fit, each with a direct apply link.", "",
+    `Finish setting up: ${link}`, "",
+    `Unsubscribe: ${unsubscribe}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/** Sent on days with nothing new, so people always hear from us and know the service is alive. */
+export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: string; searchLabel: string; needsTitles?: boolean; past?: PastJob[] }) {
+  const { name, siteUrl, unsubscribe, searchLabel, past = [] } = opts;
+  const pb = pastBlock(past, siteUrl);
+  const first = name.trim().split(/\s+/)[0] || "there";
+  if (opts.needsTitles) return setupReminder({ first, siteUrl, unsubscribe });
   const subject = `No new ${searchLabel} jobs today. Your earlier matches are still waiting`;
   const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
@@ -150,9 +235,9 @@ export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: s
     <div style="font-size:15px;font-weight:700;color:#4338ca">JobPing</div>
     <h1 style="font-size:22px;line-height:1.3;margin:10px 0 8px;color:#14161f">Hi ${esc(first)}, nothing new today</h1>
     <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 12px">We checked this morning and no new jobs matched your search for <b>${esc(searchLabel)}</b>. We'll keep looking and email you as soon as something shows up.</p>
-    <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 18px">In the meantime, your earlier matches are in yesterday's email, and always on your JobPing page.</p>
-    <a href="${siteUrl}/dashboard" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">Open my JobPing matches</a>
+    <p style="font-size:15px;line-height:1.6;color:#4a4f63;margin:0 0 18px">In the meantime, your earlier matches are below, and always on your JobPing page.</p>
   </td></tr>
+  ${pb.html}
   <tr><td style="padding:18px 28px 26px;border-top:1px solid #e7e4de;font-size:13px;line-height:1.6;color:#7b8096">
     Want more results? <a href="${siteUrl}/settings" style="color:#4338ca">Add more cities or job titles</a>.<br>
     You get this because you signed up at JobPing. <a href="${unsubscribe}" style="color:#7b8096">Unsubscribe</a>
@@ -161,8 +246,8 @@ export function quietEmail(opts: { name: string; siteUrl: string; unsubscribe: s
   const text = [
     `Hi ${first}, nothing new today.`, "",
     `We checked this morning and no new jobs matched your search for ${searchLabel}. We'll email you as soon as something shows up.`,
-    "In the meantime, your earlier matches are in yesterday's email, and always on your JobPing page:",
-    `${siteUrl}/dashboard`, "",
+    "In the meantime, your earlier matches are below, and always on your JobPing page.", "",
+    ...pb.text, "",
     `More results? Add cities or job titles: ${siteUrl}/settings`,
     `Unsubscribe: ${unsubscribe}`,
   ].join("\n");

@@ -189,3 +189,16 @@ alter table public.preferences add column if not exists last_nudge_on date;
 alter table public.jobs add column if not exists tags text[] not null default '{}';
 alter table public.jobs add column if not exists min_years int;
 alter table public.preferences add column if not exists tech_stack text[] not null default '{}';
+create table if not exists public.email_log (
+  id uuid primary key,
+  user_id uuid references auth.users(id) on delete set null,
+  kind text not null check (kind in ('digest', 'quiet', 'setup', 'first')),
+  status text not null check (status in ('sent', 'failed')),
+  error text,
+  jobs_count int,
+  created_at timestamptz not null default now(),
+  opened_at timestamptz,
+  open_count int not null default 0
+);
+create index if not exists email_log_created on public.email_log (created_at desc);
+alter table public.email_log enable row level security;

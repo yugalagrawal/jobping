@@ -4,6 +4,7 @@ import type { Prefs } from "./jobs/match.ts";
 import { selectJobs } from "./jobs/select.ts";
 import { DELIVERY_HOUR } from "./delivery.ts";
 import { FREE_SOURCE_IDS } from "./sources.ts";
+import { logEmail, newEmailId, withOpenPixel } from "./email-log.ts";
 import { digestEmail, emailConfigured, emailProvider, quietEmail, sendEmail, unsubscribeUrl } from "./email.ts";
 
 const LIMIT = { free: 25, premium: 40 } as const;
@@ -89,11 +90,14 @@ for (const r of rows) {
     console.log(`user ${r.user_id.slice(0, 8)}: not set up, sending nudge ${n + 1} of 2`);
     if (dry || !configured || !r.email) continue;
     const unsub = unsubscribeUrl(SITE, r.user_id);
-    const mail = quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: "", needsTitles: true });
+    const mail = quietEmail({ name: r.name.trim() || r.email || "", siteUrl: SITE, unsubscribe: unsub, searchLabel: "", needsTitles: true }); // greets by name, or by email address when no name was given
+    const logId = newEmailId();
     try {
-      await sendEmail({ to: r.email, ...mail, unsubscribeUrl: unsub });
+      await sendEmail({ to: r.email, ...mail, html: withOpenPixel(mail.html, SITE, logId), unsubscribeUrl: unsub });
+      await logEmail(db, { id: logId, userId: r.user_id, kind: "setup", status: "sent" });
     } catch (e) {
       failed++;
+      await logEmail(db, { id: logId, userId: r.user_id, kind: "setup", status: "failed", error: (e as Error).message });
       console.error(`nudge failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
       if (isLimit(e)) { console.error("Email provider limit reached: stopping this run, will retry next run."); break; }
       continue;
@@ -107,18 +111,24 @@ for (const r of rows) {
   const { data: seen } = await db.from("matches").select("job_id").eq("user_id", r.user_id);
   const seenIds = new Set((seen ?? []).map((m) => m.job_id));
   const fresh = await selectJobs(jobs, r, { limit: LIMIT[r.plan], seen: seenIds });
+  // The last few jobs from earlier emails, shown at the bottom of today's email (taken before today's matches are recorded).
+  const { data: pastRows } = await db.from("matches").select("jobs(title, company, location, url)").eq("user_id", r.user_id).neq("status", "dismissed").order("created_at", { ascending: false }).limit(5);
+  const past = ((pastRows ?? []) as unknown as { jobs: { title: string; company: string; location: string | null; url: string } | null }[]).flatMap((m) => (m.jobs ? [m.jobs] : []));
   console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new${fresh.length ? "" : " (sending the 'nothing new today' email)"}`);
   if (dry || !configured || !r.email) continue; // not recorded, so they are sent once email works
 
   const unsub = unsubscribeUrl(SITE, r.user_id);
   const label = r.titles.slice(0, 2).join(" / ") || "matching";
   const mail = fresh.length
-    ? digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, skillsHint: !r.tech_stack?.length })
-    : quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: label });
+    ? digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, skillsHint: !r.tech_stack?.length, past })
+    : quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, past });
+  const logId = newEmailId();
   try {
-    await sendEmail({ to: r.email, ...mail, unsubscribeUrl: unsub });
+    await sendEmail({ to: r.email, ...mail, html: withOpenPixel(mail.html, SITE, logId), unsubscribeUrl: unsub });
+    await logEmail(db, { id: logId, userId: r.user_id, kind: fresh.length ? "digest" : "quiet", status: "sent", jobs: fresh.length });
   } catch (e) {
     failed++;
+    await logEmail(db, { id: logId, userId: r.user_id, kind: fresh.length ? "digest" : "quiet", status: "failed", error: (e as Error).message, jobs: fresh.length });
     console.error(`email failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
     if (isLimit(e)) { console.error("Email provider limit reached: stopping this run, will retry next run."); break; }
     continue; // not recorded, so the next run tries again

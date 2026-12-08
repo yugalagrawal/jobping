@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { digestEmail, emailConfigured, sendEmail, unsubscribeUrl } from "./email.ts";
+import { logEmail, newEmailId, withOpenPixel } from "./email-log.ts";
 import { fetchAll } from "./jobs/fetchers.ts";
 import type { Prefs } from "./jobs/match.ts";
 import { selectJobs } from "./jobs/select.ts";
@@ -49,12 +50,15 @@ export async function searchNow(
   // Email them first, so we only mark them "emailed" when that really happened.
   let emailed = false;
   if (opts.email && fresh.length && userEmail && emailConfigured()) {
+    const logId = newEmailId();
     try {
       const unsub = unsubscribeUrl(opts.siteUrl, uid);
       const mail = digestEmail({ name: profile?.full_name ?? "", jobs: fresh, siteUrl: opts.siteUrl, unsubscribe: unsub, searchLabel: (prefs.titles as string[]).slice(0, 2).join(" / ") });
-      await sendEmail({ to: userEmail, ...mail, unsubscribeUrl: unsub });
+      await sendEmail({ to: userEmail, ...mail, html: withOpenPixel(mail.html, opts.siteUrl, logId), unsubscribeUrl: unsub });
       emailed = true;
+      await logEmail(admin, { id: logId, userId: uid, kind: "first", status: "sent", jobs: fresh.length });
     } catch (e) {
+      await logEmail(admin, { id: logId, userId: uid, kind: "first", status: "failed", error: (e as Error).message, jobs: fresh.length });
       console.error("instant email failed:", (e as Error).message);
     }
   }

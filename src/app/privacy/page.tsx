@@ -19,6 +19,7 @@ export default function Privacy() {
           <li>The job preferences you enter: job titles, cities, work mode, years of experience, tech stack and kind of company.</li>
           <li>Your email settings: the daily email is sent at 9 AM India time.</li>
           <li>The jobs we showed you and whether you saved or hid them.</li>
+          <li>Whether our emails reached you and whether you opened them, so we can fix delivery problems.</li>
         </ul>
         <h2>How we use it</h2>
         <p>Only to run your job search, send your alerts, and keep your account secure. Your phone number is kept on your profile so that, in future, you can choose to share it with recruiters. We never share it without your permission. We do not sell your data and we do not show ads.</p>
