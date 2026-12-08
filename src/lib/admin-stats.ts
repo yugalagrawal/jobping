@@ -6,7 +6,7 @@ const istDay = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10);
 
 export interface Day { day: string; a: number; b: number }
 export interface UserRow {
-  name: string; email: string; joined: number; lastSignIn: number | null; onboarded: boolean;
+  name: string; email: string; joined: number; lastSignIn: number | null; onboarded: boolean; jobs: number;
   last: { at: string; kind: string; status: string; opened: boolean } | null;
 }
 export interface Stats {
@@ -121,10 +121,13 @@ export async function loadStats(): Promise<Stats> {
     };
   }
 
+  // Jobs each person sees on their dashboard: everything not hidden, capped at the 100 the dashboard loads.
+  const jobsBy = new Map<string, number>();
+  for (const m of await all<{ user_id: string; status: string }>("matches", "user_id, status").catch(() => [])) if (m.status !== "dismissed") jobsBy.set(m.user_id, (jobsBy.get(m.user_id) ?? 0) + 1);
   const prof = new Map(profiles.map((p) => [p.id, p]));
   const userList: UserRow[] = authUsers.map((u) => {
     const p = prof.get(u.id), l = lastByUser.get(u.id);
-    return { name: (p?.full_name ?? "").trim(), email: u.email, joined: u.created, lastSignIn: u.signIn, onboarded: !!p?.onboarded,
+    return { name: (p?.full_name ?? "").trim(), email: u.email, joined: u.created, lastSignIn: u.signIn, onboarded: !!p?.onboarded, jobs: Math.min(100, jobsBy.get(u.id) ?? 0),
       last: l ? { at: l.created_at, kind: l.kind, status: l.status, opened: !!l.opened_at } : null };
   }).sort((a, b) => b.joined - a.joined);
 

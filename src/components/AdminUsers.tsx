@@ -44,9 +44,9 @@ export function AdminUsers({ s }: { s: Stats }) {
             <input className="input !h-10 max-w-xs" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <div className="max-h-[32rem] overflow-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[720px] text-sm">
               <thead className="sticky top-0 bg-surface text-left text-ink-3">
-                <tr><th className="pb-2 pr-3 font-semibold">Name</th><th className="pb-2 pr-3 font-semibold">Email</th><th className="pb-2 pr-3 font-semibold">First landed</th><th className="pb-2 font-semibold">Last email we sent</th></tr>
+                <tr><th className="pb-2 pr-3 font-semibold">Name</th><th className="pb-2 pr-3 font-semibold">Email</th><th className="pb-2 pr-3 font-semibold">First landed</th><th className="pb-2 pr-3 font-semibold">Last email we sent</th><th className="pb-2 text-right font-semibold">Jobs in dashboard</th></tr>
               </thead>
               <tbody>
                 {list.map((r) => (
@@ -63,9 +63,10 @@ export function AdminUsers({ s }: { s: Stats }) {
                         </>
                       ) : <span className="text-ink-3">None yet</span>}
                     </td>
+                    <td className="py-2 text-right font-semibold tabular-nums">{n(r.jobs)}</td>
                   </tr>
                 ))}
-                {list.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-ink-3">No one matches that.</td></tr>}
+                {list.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-ink-3">No one matches that.</td></tr>}
               </tbody>
             </table>
           </div>
