@@ -10,6 +10,7 @@ export interface Stats {
   users: { total: number; verified: number; last7: number; last30: number; onboarded: number; withTitles: number; emailOn: number; premium: number; signupsByDay: Day[] };
   jobs: { total: number; bySource: { name: string; n: number }[] };
   matches: { total: number; sentToday: number; saved: number; applied: number; hidden: number };
+  emailError?: string;
   email: null | {
     todaySent: number; todayFailed: number; failed24h: number;
     sent7: number; failed7: number; opened7: number; openRate7: number | null;
@@ -92,6 +93,7 @@ export async function loadStats(): Promise<Stats> {
   }
 
   return {
+    emailError: logErr ? `${logErr.code ?? ""} ${logErr.message}`.trim() : undefined,
     generatedAt: new Date().toISOString(),
     users: {
       total: authUsers.length, verified: authUsers.filter((u) => u.verified).length,

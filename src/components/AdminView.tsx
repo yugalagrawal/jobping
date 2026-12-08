@@ -57,6 +57,7 @@ export function AdminView({ s }: { s: Stats }) {
         <div className="rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm">
           <p className="font-extrabold">Email tracking is not set up yet</p>
           <p className="mt-0.5 text-ink-2">Run <code>supabase/migrations/007_email_log.sql</code> once in the Supabase SQL editor. After that, email sends, failures and opens show up here.</p>
+          {s.emailError && <p className="mt-1 text-xs text-ink-2">Database said: {s.emailError}</p>}
         </div>
       )}
 
