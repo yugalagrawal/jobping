@@ -14,18 +14,14 @@ export async function isDemoSession() {
 
 export const DEMO_PREFS = {
   titles: ["Product Manager"],
-  exclude_keywords: ["intern", "analyst"],
   locations: ["Bangalore"],
   work_modes: ["remote", "hybrid"],
   levels: ["mid", "senior"],
   experience_years: 4 as number | null,
   experience_months: 0,
   company_types: [] as string[],
-  company_sizes: [] as string[],
   delivery_hour: 8,
   email_digest: true,
-  min_salary: 4000000 as number | null,
-  salary_currency: "INR",
   tech_stack: [] as string[],
   sources: FREE_SOURCE_IDS,
   active: true,

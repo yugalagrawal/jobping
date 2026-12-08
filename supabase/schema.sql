@@ -202,3 +202,6 @@ create table if not exists public.email_log (
 );
 create index if not exists email_log_created on public.email_log (created_at desc);
 alter table public.email_log enable row level security;
+
+-- Migration 008: unused columns dropped (notice_period, search_urgency on profiles; min_salary, salary_currency,
+-- salary_period, company_sizes, exclude_keywords on preferences). The create-table blocks above still list them for history.

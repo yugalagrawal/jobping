@@ -99,7 +99,7 @@ if (mkErr || !made.user) { failures.push(`could not create test user: ${mkErr?.m
 
 // ---------------------------------------------------------------- logic
 section("Job matching rules");
-const base = { titles: ["product manager"], exclude_keywords: ["intern"], locations: ["bangalore"], work_modes: ["hybrid"], levels: [] as string[], sources: ["career_pages"] };
+const base = { titles: ["product manager"], locations: ["bangalore"], work_modes: ["hybrid"], levels: [] as string[], sources: ["career_pages"] };
 const job = { id: "1", source: "career_pages", company: "Meesho", title: "Senior Product Manager", location: "Bangalore", url: "u", remote: false };
 ok("title and city match", jobMatches(job, base));
 ok("'PM' finds Product Manager", jobMatches(job, { ...base, titles: ["pm"] }));

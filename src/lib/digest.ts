@@ -148,6 +148,7 @@ for (const r of rows) {
 if (!dry) {
   const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString();
   await db.from("jobs").delete().lt("first_seen", cutoff); // matches cascade
+  await db.from("email_log").delete().lt("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString()); // keep the log small
 }
 console.log(`done: ${sent} emails sent, ${failed} failed`);
 return { sent, failed, due: rows.length };

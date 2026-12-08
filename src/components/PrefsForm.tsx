@@ -12,9 +12,9 @@ import { CityChips } from "./CityChips";
 import { TECH_OPTIONS } from "@/lib/jobs/tech";
 
 export interface PrefsValue {
-  titles: string[]; exclude_keywords: string[]; locations: string[]; work_modes: string[]; levels: string[];
-  experience_years: number | null; experience_months: number; company_types: string[]; company_sizes: string[]; tech_stack: string[]; delivery_hour: number; email_digest: boolean;
-  min_salary: number | null; salary_currency: string; sources: string[];
+  titles: string[]; locations: string[]; work_modes: string[]; levels: string[];
+  experience_years: number | null; experience_months: number; company_types: string[]; tech_stack: string[]; delivery_hour: number; email_digest: boolean;
+  sources: string[];
 }
 
 const MODES = [["remote", "🏠", "Remote", "From anywhere"], ["hybrid", "🔀", "Hybrid", "Some office days"], ["onsite", "🏢", "On-site", "In the office"]] as const;
@@ -62,10 +62,10 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
     if (needsPlace && v.locations.length === 0) return setError("Add a city for hybrid or on-site jobs.");
     setBusy(true);
     const { error } = await createClient().from("preferences").upsert({
-      user_id: userId, titles: v.titles, exclude_keywords: v.exclude_keywords, locations: v.locations, work_modes: v.work_modes,
+      user_id: userId, titles: v.titles, locations: v.locations, work_modes: v.work_modes,
       experience_years: v.experience_years, experience_months: v.experience_months,
       levels: levelsForYears(v.experience_years == null ? null : v.experience_years + v.experience_months / 12),
-      company_types: v.company_types, company_sizes: v.company_sizes, tech_stack: v.tech_stack, min_salary: v.min_salary || null, salary_currency: v.salary_currency,
+      company_types: v.company_types, tech_stack: v.tech_stack,
       sources: SOURCES.map((s) => s.id), updated_at: new Date().toISOString(),
     });
     setBusy(false);

@@ -3,12 +3,10 @@ import { findCompany } from "../../data/companies.ts";
 
 export interface Prefs {
   titles: string[];
-  exclude_keywords: string[];
   locations: string[];
   work_modes: string[]; // remote | hybrid | onsite
   levels: string[]; // junior | mid | senior | lead | executive
   company_types?: string[]; // startup | scaleup | mnc | enterprise (empty = any)
-  company_sizes?: string[]; // <100 | 100-500 | 500-5k | 5k+ (empty = any)
   sources: string[];
   experience_years?: number | null;
   experience_months?: number | null;
@@ -87,14 +85,11 @@ function locationMatches(job: Job, prefs: Prefs): boolean {
 export function jobMatches(job: Job, prefs: Prefs): boolean {
   if (!prefs.sources.includes(job.source)) return false;
   if (!titleMatches(job.title, prefs.titles)) return false;
-  const text = norm(`${job.title} ${job.company}`);
-  if (prefs.exclude_keywords.some((k) => k.trim() && text.includes(norm(k)))) return false;
   if (!levelMatches(job.title, prefs.levels)) return false;
   // Company filters only apply to companies we know about; unknown companies are never hidden by them.
   const co = findCompany(job.company);
   if (co) {
     if (prefs.company_types?.length && !prefs.company_types.includes(co.kind)) return false;
-    if (prefs.company_sizes?.length && !prefs.company_sizes.includes(co.size)) return false;
   }
   return locationMatches(job, prefs);
 }
