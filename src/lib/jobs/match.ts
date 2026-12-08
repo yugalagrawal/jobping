@@ -66,6 +66,23 @@ function levelMatches(jobTitle: string, levels: string[]): boolean {
   return levels.some((l) => effective.includes(l));
 }
 
+/** What a chosen place should also find: "Delhi NCR" includes Gurgaon and Noida; spelling variants are the same city. */
+const PLACE_ALIASES: [RegExp, string[]][] = [
+  [/^(delhi ncr|ncr|delhi|new delhi|national capital region)$/, ["delhi", "new delhi", "ncr", "gurgaon", "gurugram", "noida", "greater noida", "ghaziabad", "faridabad"]],
+  [/^(gurgaon|gurugram)$/, ["gurgaon", "gurugram"]],
+  [/^(bangalore|bengaluru)$/, ["bangalore", "bengaluru"]],
+  [/^(mumbai|bombay)$/, ["mumbai", "bombay", "navi mumbai", "thane"]],
+  [/^(chennai|madras)$/, ["chennai", "madras"]],
+  [/^(kolkata|calcutta)$/, ["kolkata", "calcutta"]],
+  [/^(pune|poona)$/, ["pune", "poona"]],
+  [/^(hyderabad|secunderabad)$/, ["hyderabad", "secunderabad"]],
+];
+export function placeTerms(p: string): string[] {
+  const n = norm(p);
+  const hit = PLACE_ALIASES.find(([re]) => re.test(n));
+  return hit ? hit[1] : [n];
+}
+
 function locationMatches(job: Job, prefs: Prefs): boolean {
   const loc = norm(job.location);
   const wantsRemote = prefs.work_modes.includes("remote");
@@ -78,7 +95,7 @@ function locationMatches(job: Job, prefs: Prefs): boolean {
   return places.some((p) => {
     if (p === "global" || p === "global anywhere") return true; // anywhere in the world
     if (p === "india" || p === "india all cities") return INDIA_CITIES.some((c) => loc.includes(c)) || /\bindia\b/.test(loc);
-    return loc.includes(p) || (p.includes(loc) && loc.length > 2);
+    return placeTerms(p).some((t) => loc.includes(t)) || (p.includes(loc) && loc.length > 2);
   });
 }
 
@@ -101,7 +118,7 @@ export function rankJobs(jobs: Job[], prefs: Prefs): Job[] {
     const t = expand(j.title);
     if (prefs.titles.some((w) => t.includes(expand(w)))) s += 3; // contiguous phrase match
     const loc = norm(j.location);
-    if (prefs.locations.some((p) => loc.includes(norm(p)))) s += 2;
+    if (prefs.locations.some((p) => placeTerms(p).some((t) => loc.includes(t)))) s += 2;
     if (j.postedAt) {
       const age = (Date.now() - new Date(j.postedAt).getTime()) / 86_400_000;
       if (age < 3) s += 2; else if (age < 10) s += 1;

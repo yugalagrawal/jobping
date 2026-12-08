@@ -44,9 +44,14 @@ export function mentionsTech(label: string, haystack: string): boolean {
   return re.test(haystack);
 }
 
+/** Role words people type into the tech box ("Backend", "Full stack"). They describe a job, not a tool, so they never filter. */
+const ROLE_WORDS = new Set(["backend", "back end", "back-end", "frontend", "front end", "front-end", "full stack", "fullstack", "full-stack", "software", "developer", "development", "engineer", "engineering", "programming", "coding", "web", "mobile", "apps", "app", "tech", "technology", "data"]);
+export const realTech = (list: string[] | undefined) => (list ?? []).filter((w) => w.trim() && !ROLE_WORDS.has(w.trim().toLowerCase()));
+
 /** A required tech must appear in the job title or its description (or be one of the tags found there). No tech named = the job is dropped. */
-export function techOk(job: { title: string; tags?: string[]; text?: string }, wanted: string[] | undefined): boolean {
-  if (!wanted?.length) return true;
+export function techOk(job: { title: string; tags?: string[]; text?: string }, wantedRaw: string[] | undefined): boolean {
+  const wanted = realTech(wantedRaw);
+  if (!wanted.length) return true;
   const hay = `${job.title}\n${job.text ?? ""}`;
   const tags = (job.tags ?? []).map((t) => t.toLowerCase());
   return wanted.some((w) => tags.includes(w.toLowerCase()) || mentionsTech(w, hay));
