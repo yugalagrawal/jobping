@@ -17,7 +17,7 @@ const FAQ = [
   { e: "⏰", q: "When does my email come?", a: "Every day at 9 AM India time. If there's nothing new for you, we say so." },
   { e: "🔗", q: "What about LinkedIn and Naukri?", a: "They don't let others copy their jobs. So we open their search for you, with your job and city already filled in." },
   { e: "🆓", q: "Is it free?", a: "Yes. Start free, no card needed." },
-  { e: "🔒", q: "Is my data safe?", a: "We keep only your email and your job preferences. We never sell them, and you can delete everything from Settings any time." },
+  { e: "🔒", q: "Is my data safe?", a: "We keep only your email and your job preferences. We never sell them, and you can ask us to delete everything any time by emailing jobping@yprojects.in." },
 ];
 
 export default function Home() {

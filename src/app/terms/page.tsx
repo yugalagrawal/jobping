@@ -16,7 +16,7 @@ export default function Terms() {
         <h2>No guarantees</h2>
         <p>Listings come from third parties and may be incomplete, outdated or closed. We do not guarantee any particular number of matches, any hiring outcome, or that a listing is genuine. Always check the employer yourself before sharing personal information. Never pay money to apply for a job.</p>
         <h2>Your account</h2>
-        <p>Keep your login private and give accurate information. You may delete your account at any time from Settings. We may suspend accounts that abuse the service.</p>
+        <p>Keep your login private and give accurate information. You may ask us to delete your account at any time by emailing jobping@yprojects.in. We may suspend accounts that abuse the service.</p>
         <h2>Plans</h2>
         <p>The free plan is free. Paid plans, when offered, will be described clearly before you pay.</p>
         <h2>Changes</h2>
