@@ -6,7 +6,7 @@
 
 Free, no app to install, no password to remember.
 
-[Live site](https://jobpingbyyugal.vercel.app) · [How it works](#how-it-works) · [Run it yourself](#run-it-yourself)
+[Live site](https://jobping.yprojects.in) · [How it works](#how-it-works) · [Run it yourself](#run-it-yourself)
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-000?logo=nextdotjs) ![React](https://img.shields.io/badge/React_19-149eca?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white) ![Tailwind](https://img.shields.io/badge/Tailwind_4-38bdf8?logo=tailwindcss&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-3ecf8e?logo=supabase&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088ff?logo=githubactions&logoColor=white)
 
