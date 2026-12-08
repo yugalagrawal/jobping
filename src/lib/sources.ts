@@ -10,13 +10,14 @@ export interface SourceInfo {
 }
 
 export const SOURCES: SourceInfo[] = [
-  { id: "career_pages", logo: "/logos/greenhouse.png", name: "Company career pages", blurb: "Jobs straight from 55+ companies' own hiring pages (Greenhouse, Lever, Ashby, SmartRecruiters).", tier: "free", live: true },
+  { id: "career_pages", logo: "/logos/greenhouse.png", name: "Company career pages", blurb: "Jobs straight from 85+ companies' own hiring pages (Greenhouse, Lever, Ashby, SmartRecruiters).", tier: "free", live: true },
   { id: "weworkremotely", logo: "/logos/weworkremotely.png", name: "We Work Remotely", blurb: "Remote jobs open anywhere in the world.", tier: "free", live: true },
   { id: "remotive", logo: "/logos/remotive.png", name: "Remotive", blurb: "Curated remote jobs, filtered to roles open from India.", tier: "free", live: true },
   { id: "remoteok", logo: "/logos/remoteok.png", name: "RemoteOK", blurb: "Remote tech, product and design roles.", tier: "free", live: true },
   { id: "himalayas", logo: "/logos/himalayas.png", name: "Himalayas", blurb: "Remote jobs with clear location rules.", tier: "free", live: true },
   { id: "workingnomads", logo: "/logos/workingnomads.png", name: "Working Nomads", blurb: "Hand-picked remote jobs across many fields.", tier: "free", live: true },
   { id: "jobicy", logo: "/logos/jobicy.png", name: "Jobicy", blurb: "Remote jobs open worldwide or from Asia-Pacific.", tier: "free", live: true },
+  { id: "jobspresso", logo: "/logos/jobspresso.png", name: "Jobspresso", blurb: "Hand-picked remote jobs at interesting companies, many in marketing and content.", tier: "free", live: true },
 ];
 
 /** Shown as logos on the home page. Every one of these returns real jobs today. */
@@ -31,6 +32,7 @@ export const AUTO_SOURCES: { name: string; logo: string }[] = [
   { name: "Himalayas", logo: "/logos/himalayas.png" },
   { name: "Working Nomads", logo: "/logos/workingnomads.png" },
   { name: "Jobicy", logo: "/logos/jobicy.png" },
+  { name: "Jobspresso", logo: "/logos/jobspresso.png" },
 ];
 
 /** Big portals we do not copy listings from. We only open their search for the user. */

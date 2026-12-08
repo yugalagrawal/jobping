@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BellRing, ChevronDown, Globe2, Link2, ListFilter, Mail, Radar, Zap } from "lucide-react";
+import { ArrowRight, BellRing, ChevronDown, Globe2, Link2, ListFilter, Radar, Zap } from "lucide-react";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HeroInbox } from "@/components/HeroInbox";
@@ -7,15 +7,14 @@ import { LogoMarquee } from "@/components/LogoMarquee";
 import { AUTO_SOURCES, SEARCH_PORTALS } from "@/lib/sources";
 
 const STEPS = [
-  { icon: ListFilter, title: "Tell us what you want", body: "Job titles, location, remote or office, seniority and the salary you expect. Two minutes, once." },
-  { icon: Mail, title: "Pick your email time", body: "Choose the hour you want your jobs, like 8 AM. No app to install and no password to remember." },
-  { icon: BellRing, title: "Wake up to matches", body: "Every morning we scan our sources and send only new jobs that fit, each with a direct apply link." },
+  { icon: ListFilter, title: "Tell us what you want", body: "Job titles, cities, remote or office, and your experience. Two minutes, once." },
+  { icon: BellRing, title: "Wake up to matches", body: "Every day at 9 AM we scan our sources and email only new jobs that fit, each with a direct apply link." },
 ];
 
 const FAQ = [
   { e: "🙋", q: "Do you apply to jobs for me?", a: "No. We find the jobs and send you the link. You apply yourself, so you decide what goes out in your name." },
   { e: "🎯", q: "Which jobs will I get?", a: "Only the ones that match what you told us: your job title, city, remote or office, and experience. Nothing random." },
-  { e: "⏰", q: "When does my email come?", a: "Every day at the time you pick. If there's nothing new for you, we don't email you." },
+  { e: "⏰", q: "When does my email come?", a: "Every day at 9 AM India time. If there's nothing new for you, we say so." },
   { e: "🔗", q: "What about LinkedIn and Naukri?", a: "They don't let others copy their jobs. So we open their search for you, with your job and city already filled in." },
   { e: "🆓", q: "Is it free?", a: "Yes. Start free, no card needed." },
   { e: "🔒", q: "Is my data safe?", a: "We keep only your email and your job preferences. We never sell them, and you can delete everything from Settings any time." },
@@ -51,8 +50,8 @@ export default function Home() {
         </section>
 
         <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Three steps, then it runs itself</h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Two steps, then it runs itself</h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
             {STEPS.map((s, i) => (
               <div key={s.title} className="card p-6">
                 <div className="mb-4 flex items-center justify-between">

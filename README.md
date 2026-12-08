@@ -36,7 +36,7 @@ It is a real product with real users, built end to end as a solo PM-who-codes pr
 ```mermaid
 flowchart LR
   A[Company career pages<br/>Greenhouse · Lever · Ashby · SmartRecruiters] --> D
-  B[Remote boards<br/>Remotive · RemoteOK · We Work Remotely<br/>Himalayas · Working Nomads · Jobicy] --> D
+  B[Remote boards<br/>Remotive · RemoteOK · We Work Remotely<br/>Himalayas · Working Nomads · Jobicy · Jobspresso] --> D
   D[Fetch ~12,000 jobs<br/>once per run] --> E[Match engine<br/>title · level · location · company · years]
   E --> F[Rank + fill to 25]
   F --> G[(Supabase<br/>matches)]
@@ -46,7 +46,7 @@ flowchart LR
 1. **Fetch.** A scheduled GitHub Actions job pulls every source once per run (about 12,000 open jobs in a few seconds). A failing source never breaks the others.
 2. **Match.** `src/lib/jobs/match.ts` checks title (with synonyms and plurals), seniority, work mode, location and company filters. Descriptions are read for the experience a role asks for.
 3. **Select.** `src/lib/jobs/select.ts` ranks by relevance and freshness, drops near-duplicates, and widens the net in tiers until there are 25.
-4. **Deliver.** `scripts/digest.mts` runs hourly and emails each person at their chosen hour. Matches are saved only after the email succeeds, so nobody misses a job or gets one twice.
+4. **Deliver.** `scripts/digest.mts` runs hourly and emails each person at 9 AM IST. Matches are saved only after the email succeeds, so nobody misses a job or gets one twice.
 
 ## Stack
 

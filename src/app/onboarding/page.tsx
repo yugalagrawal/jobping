@@ -24,7 +24,6 @@ export default async function Onboarding() {
         companyTypes: fresh ? [] : ctx.prefs.company_types,
         tech: fresh ? [] : ctx.prefs.tech_stack,
         hour: 9,
-        notice: ctx.profile.notice_period,
         phone: ctx.profile.phone,
       }}
     />

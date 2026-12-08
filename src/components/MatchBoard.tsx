@@ -32,19 +32,12 @@ export function MatchBoard({ rows, userId, initialTab, initialSort, deliveryLabe
           ))}
         </div>
       </div>
-      {base.length > 1 && (
-        <div className="-mt-1 mb-3 flex items-center gap-2 text-sm">
-          <span className="text-ink-2">Date received:</span>
-          {(["newest", "oldest"] as const).map((s) => (
-            <button key={s} type="button" aria-pressed={sort === s} onClick={() => go(tab, s)} className={`rounded-full border px-3 py-1 font-semibold capitalize transition-colors ${sort === s ? "border-brand/40 bg-brand-soft text-brand" : "border-line bg-surface text-ink-2 hover:text-ink"}`}>{s}</button>
-          ))}
-        </div>
-      )}
       {list.length ? (
         <div className="space-y-3.5">
           {list.map((m, i) => (
             <MatchCard key={m.job_id} m={m} status={status[m.job_id] ?? m.status} onStatus={(s) => setStatus((p) => ({ ...p, [m.job_id]: s }))} userId={userId} index={i} inHiddenTab={tab === "hidden"} />
           ))}
+          <p className="pt-1 text-center text-sm text-ink-2">Jobs expire from your account after 60 days. Every job is also in the emails we sent you, so the links stay with you.</p>
         </div>
       ) : (
         <div className="rounded-3xl border border-dashed border-line bg-surface px-6 py-12 text-center">
@@ -55,7 +48,7 @@ export function MatchBoard({ rows, userId, initialTab, initialSort, deliveryLabe
               ? "Jobs you tap “Not for me” on move here. You can bring them back any time."
               : tab === "saved"
               ? "Tap the bookmark on any job to keep it here for later."
-              : `We'll email new jobs at ${deliveryLabel}. Want some now? Tap “Find new jobs” above, or try the portals.`}
+              : `We'll email new jobs at ${deliveryLabel}. Want some now? Tap “Find new jobs” above, or try the portals below.`}
           </p>
         </div>
       )}

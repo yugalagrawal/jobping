@@ -135,10 +135,13 @@ export function userYears(p: Pick<Prefs, "experience_years" | "experience_months
   return p.experience_years + (p.experience_months ?? 0) / 12;
 }
 
-/** A job asking for far more experience than the person has is skipped. Allows a two-year stretch. */
+/**
+ * A job asking for more experience than the person has, rounded UP to the next whole year, is skipped.
+ * 3.5 years allows jobs asking up to 4. 4 years 1 month allows up to 5. Jobs that state no years stay.
+ */
 export function yearsOk(job: Job, years: number | null): boolean {
   if (years == null || job.minYears == null) return true;
-  return job.minYears <= years + 2;
+  return job.minYears <= Math.ceil(years - 1e-9);
 }
 
 /** Closely related job titles, used only to fill the list when the exact titles return too few jobs. */

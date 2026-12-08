@@ -36,7 +36,9 @@ const decode = (s: string) =>
     .trim();
 
 /** Years asked for and technologies mentioned, read from the ad text. */
-const yt = (text: string, title = text.split("\n")[0]) => ({ minYears: extractMinYears(text), tags: extractTech(text, 6, title) });
+const TEXT_KEEP = 12_000;
+const plainText = (s: string) => (s.includes("<") || s.includes("&lt;") ? htmlToText(s) : s).slice(0, TEXT_KEEP).toLowerCase();
+const yt = (text: string, title = text.split("\n")[0]) => ({ minYears: extractMinYears(text), tags: extractTech(text, 6, title), text: plainText(text) });
 
 const REMOTE_RE = /remote|anywhere|worldwide|work from home|wfh/i;
 
@@ -179,9 +181,9 @@ async function workingnomads(): Promise<Job[]> {
 }
 
 async function jobicy(): Promise<Job[]> {
-  // Ask separately for worldwide and Asia-Pacific listings, which are the ones open from India.
+  // Ask separately for worldwide, Asia-Pacific and India listings, plus marketing and sales. Jobs not open from India are filtered out below.
   const feeds = await Promise.allSettled(
-    ["anywhere", "apac"].map((geo) => getJson<{ jobs: { id: number; url: string; jobTitle: string; companyName: string; jobGeo?: string; pubDate?: string; jobDescription?: string; jobExcerpt?: string }[] }>(`https://jobicy.com/api/v2/remote-jobs?count=100&geo=${geo}`)),
+    ["geo=anywhere", "geo=apac", "geo=india", "industry=marketing", "industry=sales"].map((q) => getJson<{ jobs: { id: number; url: string; jobTitle: string; companyName: string; jobGeo?: string; pubDate?: string; jobDescription?: string; jobExcerpt?: string }[] }>(`https://jobicy.com/api/v2/remote-jobs?count=100&${q}`)),
   );
   const out: Job[] = [];
   for (const f of feeds) {
@@ -194,6 +196,25 @@ async function jobicy(): Promise<Job[]> {
   return out;
 }
 
+async function jobspresso(): Promise<Job[]> {
+  const xml = await getText("https://jobspresso.co/feed/?post_type=job_listing");
+  const out: Job[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const block = m[1];
+    const tag = (t: string) => block.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? "";
+    const creator = decode(tag("dc:creator")); // "Company<br>⚲&nbsp;Region, Region"
+    const [companyRaw, regionRaw = ""] = creator.split(/<br\s*\/?>/i);
+    const region = regionRaw.replace(/⚲|&nbsp;|\u00a0/g, " ").trim();
+    if (region && !OPEN_TO_INDIA.test(region)) continue;
+    const title = decode(tag("title"));
+    const url = decode(tag("link"));
+    if (!title || !url) continue;
+    const body = decode(tag("content:encoded"));
+    out.push({ id: `jp-${url}`, source: "jobspresso", company: companyRaw.replace(/<[^>]+>/g, "").trim(), title, location: region || "Remote", url, remote: true, postedAt: tag("pubDate") ? new Date(tag("pubDate")).toISOString() : undefined, ...yt(`${title}\n${body}`) });
+  }
+  return out;
+}
+
 export const FETCHERS: Record<string, () => Promise<Job[]>> = {
   career_pages: careerPages,
   remotive,
@@ -202,6 +223,7 @@ export const FETCHERS: Record<string, () => Promise<Job[]>> = {
   himalayas,
   workingnomads,
   jobicy,
+  jobspresso,
 };
 
 /** Fetch every requested source in parallel. A failing source never breaks the others. */
@@ -238,13 +260,13 @@ export async function enrichYears(jobs: Job[], concurrency = 12): Promise<void> 
       const gh = j.id.match(/^gh-(.+)-(\d+)$/);
       if (gh) {
         const d = await getJson<{ content?: string }>(`https://boards-api.greenhouse.io/v1/boards/${gh[1]}/jobs/${gh[2]}`, 1);
-        const t = htmlToText(`${j.title}\n${d.content ?? ""}`); j.minYears = extractMinYears(t); j.tags = extractTech(t, 6, j.title);
+        const t = htmlToText(`${j.title}\n${d.content ?? ""}`); j.minYears = extractMinYears(t); j.tags = extractTech(t, 6, j.title); j.text = t.slice(0, TEXT_KEEP).toLowerCase();
         return;
       }
       const sr = j.url.match(/jobs\.smartrecruiters\.com\/([^/]+)\/([^/?]+)/);
       if (sr) {
         const d = await getJson<{ jobAd?: { sections?: Record<string, { text?: string }> } }>(`https://api.smartrecruiters.com/v1/companies/${sr[1]}/postings/${sr[2]}`, 1);
-        const t = htmlToText(`${j.title}\n${Object.values(d.jobAd?.sections ?? {}).map((s) => s.text ?? "").join("\n")}`); j.minYears = extractMinYears(t); j.tags = extractTech(t, 6, j.title);
+        const t = htmlToText(`${j.title}\n${Object.values(d.jobAd?.sections ?? {}).map((s) => s.text ?? "").join("\n")}`); j.minYears = extractMinYears(t); j.tags = extractTech(t, 6, j.title); j.text = t.slice(0, TEXT_KEEP).toLowerCase();
         return;
       }
       j.minYears = null; j.tags = extractTech(j.title);

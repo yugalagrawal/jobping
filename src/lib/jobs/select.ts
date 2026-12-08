@@ -33,15 +33,13 @@ export async function selectJobs(jobs: Job[], prefs: Prefs, opts: { limit: numbe
 
   for (const tier of tiers) {
     if (chosen.length >= opts.limit) break;
-    const cands = rankJobs(jobs.filter((j) => !chosenIds.has(j.id) && !seen.has(j.id) && jobMatches(j, tier)), tier).slice(0, 150);
+    const cands = rankJobs(jobs.filter((j) => !chosenIds.has(j.id) && !seen.has(j.id) && jobMatches(j, tier)), tier).slice(0, (prefs.tech_stack?.length ?? 0) ? 400 : 150); // a required tech drops many, so look at more
     await enrichYears(cands);
     const want = prefs.tech_stack ?? [];
-    const hasTech = (j: Job) => !!want.length && (j.tags ?? []).some((t) => want.some((w) => w.toLowerCase() === t.toLowerCase()));
-    if (want.length) cands.sort((a, b) => Number(hasTech(b)) - Number(hasTech(a))); // jobs that name their tech first
     for (const j of cands) {
       if (chosen.length >= opts.limit) break;
       if (!yearsOk(j, years)) continue;
-      if (!techOk(j.tags, want)) continue;
+      if (!techOk(j, want)) continue; // a chosen tech must be in the title or description
       const key = `${j.company}|${j.title}`.toLowerCase();
       if (keys.has(key)) continue;
       keys.add(key); chosen.push(j); chosenIds.add(j.id);

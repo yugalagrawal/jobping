@@ -180,6 +180,45 @@ Community Manager
 PR Manager | public relations communications
 Head of Marketing | marketing director
 Chief Marketing Officer | cmo
+Marketing Executive | marketing exec
+Marketing Associate
+Marketing Specialist
+Marketing Coordinator
+Marketing Lead
+Associate Marketing Manager
+Senior Marketing Manager | sr marketing manager
+Associate Director Marketing | assoc director marketing
+VP of Marketing | vp marketing
+Digital Marketing Executive
+Digital Marketing Specialist
+Senior Digital Marketing Manager
+Performance Marketing Executive
+Performance Marketing Specialist
+Paid Media Manager | paid media ppc paid social
+Growth Marketing Manager
+Senior Growth Manager
+Demand Generation Manager | demand gen
+Lifecycle Marketing Manager | retention marketing
+CRM Manager | crm
+Marketing Automation Manager | marketing automation hubspot
+Brand Marketing Manager
+Senior Brand Manager
+Social Media Executive
+Social Media Specialist
+Influencer Marketing Manager | influencer
+Content Marketing Specialist
+Content Lead
+Senior Content Writer
+Senior Copywriter
+Content Editor
+SEO Executive
+SEO Analyst
+Senior SEO Manager
+Field Marketing Manager
+Event Marketing Manager | events manager
+Partnerships Manager | partner marketing alliances
+Marketing Communications Manager | marcom
+Corporate Communications Manager
 ## Sales and business development
 Sales Manager
 Account Executive | ae

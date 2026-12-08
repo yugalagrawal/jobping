@@ -1,52 +1,45 @@
 "use client";
-import { Check, Mail, Send } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { Mail } from "lucide-react";
+import { useEffect, useState } from "react";
 import { DELIVERY_LABEL } from "@/lib/delivery";
-import { createClient } from "@/lib/supabase/client";
 
-
-/** Daily email controls. Every change saves by itself, so there's no Save button to forget. */
-export function EmailSettings({ userId, email, initialOn }: { userId: string; email: string; initialOn: boolean }) {
-  const router = useRouter();
-  const [on, setOn] = useState(initialOn);
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  async function save(next: { on: boolean }) {
-    const v = { on: next.on };
-    setState("saving");
-    const { error } = await createClient().from("preferences").update({ email_digest: v.on, active: true }).eq("user_id", userId);
-    setState(error ? "error" : "saved");
-    if (!error) router.refresh();
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState("idle"), 2200);
-  }
+/** Daily email summary. Timing and Telegram are premium and not available yet: tapping them opens a "coming soon" popup. */
+export function EmailSettings({ email }: { email: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open]);
 
   return (
-    <div className="space-y-5">
-      <section className={`rounded-3xl border p-6 transition-colors ${on ? "border-brand/30" : "border-line"}`} style={on ? { background: "linear-gradient(135deg, var(--brand-soft), var(--surface) 75%)" } : undefined}>
-        <div className="flex items-start gap-4">
-          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${on ? "bg-brand text-brand-ink" : "bg-surface-2 text-ink-3"}`}><Mail size={22} /></span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-extrabold tracking-tight">Daily job email</h2>
-            <p className="mt-1 text-[15px] text-ink-2">{on ? <>Sent to <b className="text-ink">{email}</b> every day at {DELIVERY_LABEL}, India time. If there is nothing new, we say so.</> : "Off. You won't get emails, but your matches still show on your dashboard."}</p>
-          </div>
-          <button role="switch" aria-checked={on} aria-label="Daily job email" onClick={() => { setOn(!on); void save({ on: !on }); }} className={`relative mt-1 h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-line"}`}>
-            <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? "left-[30px]" : "left-1"}`} />
-          </button>
+    <>
+      <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand text-brand-ink"><Mail size={20} /></span>
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 className="text-lg font-extrabold tracking-tight">Daily email at {DELIVERY_LABEL}</h2>
+          <p className="truncate text-sm text-ink-2">{email}</p>
         </div>
-
-        <p role="status" aria-live="polite" className="mt-4 h-5 text-sm font-semibold text-ok">
-          {state === "saving" ? <span className="text-ink-3">Saving…</span> : state === "saved" ? <span className="inline-flex items-center gap-1"><Check size={15} /> Saved</span> : state === "error" ? <span className="text-bad">Couldn&apos;t save. Try again.</span> : ""}
-        </p>
+        <div className="flex flex-wrap gap-2">
+          {([["⏰", "Edit email timing"], ["✈️", "Telegram alerts"]] as const).map(([emoji, label]) => (
+            <button key={label} type="button" onClick={() => setOpen(label)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-semibold hover:border-brand/50">
+              <span aria-hidden>{emoji}</span>{label}<span aria-hidden className="text-xs">🔒</span>
+            </button>
+          ))}
+        </div>
       </section>
 
-      <section className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-surface-2 text-ink-3"><Send size={20} /></span>
-        <div className="min-w-0 flex-1"><p className="font-bold">Telegram alerts</p><p className="text-sm text-ink-2">Get jobs in Telegram too.</p></div>
-        <span className="badge badge-warn">Coming soon</span>
-      </section>
-    </div>
+      {open && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setOpen(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Premium feature" className="w-full max-w-sm rounded-3xl bg-surface p-7 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-4xl" aria-hidden>🔒</p>
+            <h3 className="mt-3 text-xl font-extrabold tracking-tight">Premium feature</h3>
+            <p className="mt-1 text-ink-2">{open} is coming soon.</p>
+            <button type="button" autoFocus className="btn btn-primary mt-5 w-full" onClick={() => setOpen(null)}>Got it</button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

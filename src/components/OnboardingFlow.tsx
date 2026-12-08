@@ -5,21 +5,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { MultiSelect } from "./MultiSelect";
 import { TitlePicker } from "./TitlePicker";
-import { CITY_OPTIONS } from "@/lib/cities";
+import { NumberField } from "./NumberField";
+import { CityChips } from "./CityChips";
 import { DELIVERY_HOUR, DELIVERY_LABEL } from "@/lib/delivery";
 import { TECH_OPTIONS } from "@/lib/jobs/tech";
 import { TITLES } from "@/lib/titles";
 import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
 import { digitsOnly, normalizePhone } from "@/lib/phone";
-import { FREE_SOURCE_IDS, portalSearchLinks } from "@/lib/sources";
+import { FREE_SOURCE_IDS } from "@/lib/sources";
 import { createClient } from "@/lib/supabase/client";
 
 export interface FlowInitial {
   name: string; titles: string[]; modes: string[]; cities: string[]; years: number | null; months: number;
-  companyTypes: string[]; tech: string[]; hour: number; notice: string; phone: string;
+  companyTypes: string[]; tech: string[]; hour: number; phone: string;
 }
 
-type StepId = "name" | "titles" | "mode" | "cities" | "years" | "tech" | "companies" | "notice" | "phone";
+type StepId = "name" | "titles" | "mode" | "cities" | "years" | "tech" | "companies" | "phone";
 
 const TECH_GROUPS = new Set(["Software engineering", "DevOps, cloud and security", "Quality", "Data and AI"]);
 const TECH_OPTS = TECH_OPTIONS.map((label) => ({ label, group: "Tech" }));
@@ -27,7 +28,6 @@ const TECH_OPTS = TECH_OPTIONS.map((label) => ({ label, group: "Tech" }));
 const isTechRole = (titles: string[]) => titles.some((t) => TECH_GROUPS.has(TITLES.find((x) => x.title.toLowerCase() === t.toLowerCase())?.group ?? "") || /engineer|developer|devops|data|sde|software|qa|tester|architect/i.test(t));
 const MODES = [["remote", "🏠", "Remote", "Work from anywhere"], ["hybrid", "🔀", "Hybrid", "Some days in the office"], ["onsite", "🏢", "On-site", "Full time in the office"]] as const;
 const COMPANY = [["startup", "🚀", "Startups"], ["scaleup", "📈", "Scale-ups"], ["mnc", "🌐", "MNCs"], ["enterprise", "🏢", "Indian enterprises"]] as const;
-const NOTICE = [["immediate", "Right away"], ["15", "Up to 15 days"], ["30", "30 days"], ["60", "60 days"], ["90", "90 days or more"]] as const;
 const expText = (y: number, m: number) => [y ? `${y} ${y === 1 ? "year" : "years"}` : "", m ? `${m} ${m === 1 ? "month" : "months"}` : ""].filter(Boolean).join(" ") || "Fresher";
 
 interface Found { id: string; title: string; company: string; location: string; url: string; source: string; tags?: string[]; minYears?: number | null }
@@ -53,12 +53,12 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     if (a.modes.includes("hybrid") || a.modes.includes("onsite")) s.push("cities");
     s.push("years");
     if (isTechRole(a.titles)) s.push("tech");
-    s.push("companies", "notice", "phone");
+    s.push("companies", "phone");
     return s;
   }, [a.modes, a.titles]);
   const step = steps[Math.min(idx, steps.length - 1)];
   const first = a.name.trim().split(/\s+/)[0];
-  const optional = step === "companies" || step === "notice" || step === "tech" || step === "phone";
+  const optional = step === "companies" || step === "tech" || step === "phone";
 
   // Focus the first input of every new question.
   useEffect(() => {
@@ -75,7 +75,7 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     } else {
       const db = createClient();
       const p = await db.from("profiles").update({
-        full_name: a.name.trim(), phone: phone.value, job_title: a.titles[0] ?? null, notice_period: a.notice || null, onboarded: true,
+        full_name: a.name.trim(), phone: phone.value, job_title: a.titles[0] ?? null, onboarded: true,
       }).eq("id", userId);
       const q = await db.from("preferences").upsert({
         user_id: userId, titles: a.titles, work_modes: a.modes, locations: a.cities, experience_years: years, experience_months: months, levels: levelsForYears(years + months / 12),
@@ -122,11 +122,10 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
     name: { title: <>Hey there! 👋 What should we call you?</> },
     titles: { title: <>Nice to meet you, {first}! What kind of job are you after?</>, sub: "Pick one or more titles from the list. Short forms like PM or SDE 2 work too." },
     mode: { title: <>How do you like to work?</>, sub: "Pick as many as you like." },
-    cities: { title: <>Which cities work for you?</>, sub: "Pick cities from the list, or choose India or Global to look everywhere." },
+    cities: { title: <>Which cities work for you?</>, sub: "Tap the cities you like, or choose India or Global to look everywhere." },
     years: { title: <>How long have you worked full time?</>, sub: "Paid, full-time work only. Internships don't count." },
     tech: { title: <>Any tech you want to work with?</>, sub: "Optional. Pick a few and we'll keep jobs that use them. Jobs that don't say which tech they use are still shown." },
     companies: { title: <>Any favourite kind of company?</>, sub: "Totally optional. Skip it and we'll show you everything." },
-    notice: { title: <>How soon could you join a new job?</>, sub: "Optional. It helps recruiters know when you're free." },
     phone: { title: <>Last one, {first}! Want to add your mobile number?</>, sub: "Optional. 10 digits, no country code. Recruiters can reach you on this, and we never share it without your OK." },
   };
 
@@ -156,7 +155,9 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
   if (done) {
     const jobs = result?.jobs ?? [];
     const when = DELIVERY_LABEL;
-    const links = portalSearchLinks(a.titles[0] ?? "jobs", a.cities[0] ?? "India");
+    const goDash = () => { router.push("/dashboard?welcome=1"); router.refresh(); };
+    const dashBtn = <button className="btn btn-primary h-12 px-8 text-base shadow-lg" onClick={goDash}>Go to my dashboard <ArrowRight size={18} /></button>;
+    const SHOW = 3, TEASE = 2;
     return (
       <Shell progress={1} label="All set" wide>
         <div className="step-in">
@@ -182,9 +183,10 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
               <h2 className="text-xl font-bold">{jobs.length ? `Your matches right now · ${jobs.length}` : "Your matches right now"}</h2>
             </div>
             {jobs.length ? (
-              <ul className="space-y-3">
-                {jobs.map((j, i) => (
-                  <li key={j.id} className="company-card flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+              <>
+                <ul className="space-y-3">
+                  {jobs.slice(0, SHOW).map((j, i) => (
+                    <li key={j.id} className="company-card flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
                     <div className="min-w-0 flex-1">
                       <p className="text-[16px] font-bold leading-snug">{j.title}</p>
                       <p className="truncate text-sm text-ink-2">{j.company} · {j.location || "Remote"}</p>
@@ -192,37 +194,39 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
                     </div>
                     <a href={j.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm shrink-0">View &amp; apply <ExternalLink size={14} /></a>
                   </li>
-                ))}
-              </ul>
+                  ))}
+                </ul>
+                {jobs.length > SHOW ? (
+                  <div className="relative mt-3">
+                    <ul aria-hidden className="pointer-events-none select-none space-y-3 opacity-70 blur-[5px] [mask-image:linear-gradient(to_bottom,black_0%,transparent_100%)]">
+                      {jobs.slice(SHOW, SHOW + TEASE).map((j, i) => (
+                        <li key={j.id} className="company-card flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[16px] font-bold leading-snug">{j.title}</p>
+                      <p className="truncate text-sm text-ink-2">{j.company} · {j.location || "Remote"}</p>
+                      {(j.minYears || j.tags?.length) ? <p className="mt-1.5 flex flex-wrap gap-1.5 text-xs">{j.minYears ? <span className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-ink-2">{j.minYears}+ yrs</span> : null}{(j.tags ?? []).slice(0, 4).map((t) => <span key={t} className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand">{t}</span>)}</p> : null}
+                    </div>
+                    <a href={j.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm shrink-0">View &amp; apply <ExternalLink size={14} /></a>
+                  </li>
+                      ))}
+                    </ul>
+                    <div className="absolute inset-0 grid place-items-center">{dashBtn}</div>
+                  </div>
+                ) : (
+                  <div className="mt-6 text-center">{dashBtn}</div>
+                )}
+              </>
             ) : (
               <div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center">
                 <p className="text-3xl">🔎</p>
                 <p className="mt-2 font-bold">No new matches this minute</p>
-                <p className="mt-1 text-ink-2">We&apos;ll keep looking and email you at {when}. Meanwhile, try the searches below.</p>
+                <p className="mt-1 text-ink-2">We&apos;ll keep looking and email you at {when}. Meanwhile, your dashboard is ready.</p>
+                <div className="mt-5">{dashBtn}</div>
               </div>
             )}
           </section>
 
-          {/* Search links */}
-          <section className="mx-auto mt-10 max-w-2xl">
-            <h2 className="text-xl font-bold">Search more, one tap</h2>
-            <p className="mt-1 text-[15px] text-ink-2">Each button opens the portal with your job and city already filled in.</p>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {links.map((l) => (
-                <a key={l.name} href={l.url} target="_blank" rel="noopener noreferrer" className="group flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface p-4 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[var(--shadow)]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={l.logo} alt="" width={32} height={32} className="h-8 w-8 rounded-md object-contain" />
-                  <span className="text-[15px] font-semibold">{l.name}</span>
-                  <span className="inline-flex items-center gap-1 text-xs text-ink-3 group-hover:text-brand">Search <ExternalLink size={11} /></span>
-                </a>
-              ))}
-            </div>
-          </section>
-
-          <div className="mt-10 text-center">
-            <button className="btn btn-primary h-12 px-8 text-base" onClick={() => { router.push("/dashboard?welcome=1"); router.refresh(); }}>Go to my dashboard <ArrowRight size={18} /></button>
-            <p className="mt-3 text-sm text-ink-3">You can change your search and email time any time in Settings.</p>
-          </div>
+          <p className="mt-8 text-center text-sm text-ink-3">You can change your search and email time any time in Settings.</p>
         </div>
       </Shell>
     );
@@ -266,9 +270,9 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
             </div>
           )}
 
-          {step === "cities" && <MultiSelect enterContinues allowCustom customWord="city" label="Cities" options={CITY_OPTIONS} value={a.cities} onChange={(v) => set("cities", v)} placeholder="Search cities, or pick India or Global" />}
+          {step === "cities" && <CityChips enterContinues value={a.cities} onChange={(v) => set("cities", v)} />}
 
-          {step === "tech" && <MultiSelect enterContinues allowCustom label="Tech stack" options={TECH_OPTS} value={a.tech} onChange={(v) => set("tech", v)} placeholder="Search tech, like Python or React" />}
+          {step === "tech" && <MultiSelect enterContinues allowCustom typeToSearch label="Tech stack" options={TECH_OPTS} value={a.tech} onChange={(v) => set("tech", v)} placeholder="Search tech, like Python or React" />}
 
           {step === "years" && (
             <div className="space-y-5">
@@ -276,13 +280,10 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
                 {([["Years", years, setYears, 40], ["Months", months, setMonths, 11]] as const).map(([label, val, setVal, max]) => (
                   <div key={label} className="flex items-center gap-4">
                     <button type="button" aria-label={`${label}: one less`} className="grid h-12 w-12 place-items-center rounded-2xl border border-line bg-surface hover:border-brand/50 disabled:opacity-40" disabled={val <= 0} onClick={() => setVal(Math.max(0, val - 1))}><Minus size={20} /></button>
-                    <div className="min-w-20 text-center"><p className="text-5xl font-extrabold tabular-nums">{val}</p><p className="text-sm text-ink-3">{label.toLowerCase()}</p></div>
+                    <div className="min-w-20 text-center"><NumberField label={label} value={val} max={max} onChange={setVal} className="w-24 text-5xl font-extrabold" /><p className="text-sm text-ink-3">{label.toLowerCase()}</p></div>
                     <button type="button" aria-label={`${label}: one more`} className="grid h-12 w-12 place-items-center rounded-2xl border border-line bg-surface hover:border-brand/50 disabled:opacity-40" disabled={val >= max} onClick={() => setVal(Math.min(max, val + 1))}><Plus size={20} /></button>
                   </div>
                 ))}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {[0, 1, 2, 3, 5, 8, 12].map((y) => <button key={y} type="button" className="chip" data-on={years === y && months === 0} onClick={() => { setYears(y); setMonths(0); }}>{y === 0 ? "Fresher" : `${y}${y === 12 ? "+" : ""} yr`}</button>)}
               </div>
               <p className="rounded-xl bg-brand-soft px-4 py-3 text-[15px] text-brand">{expText(years, months)}: we&apos;ll show you <b>{levelsForYears(years + months / 12).map((l) => LEVEL_LABEL[l]).join(" and ")}</b> roles.</p>
             </div>
@@ -299,12 +300,6 @@ export function OnboardingFlow({ userId, email, initial, demo }: { userId: strin
                   </button>
                 );
               })}
-            </div>
-          )}
-
-          {step === "notice" && (
-            <div className="flex flex-wrap gap-2.5">
-              {NOTICE.map(([id, label]) => <button key={id} type="button" className="chip !px-5 !py-3 !text-[15px]" data-on={a.notice === id} onClick={() => set("notice", a.notice === id ? "" : id)}>{label}</button>)}
             </div>
           )}
 

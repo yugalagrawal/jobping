@@ -8,5 +8,6 @@ export interface Job {
   remote: boolean;
   postedAt?: string; // ISO
   tags?: string[]; // technologies the ad mentions
+  text?: string; // lowercased start of the ad text, kept in memory only so a required tech can be found in the description
   minYears?: number | null; // years of experience the ad asks for: number, null = none stated, undefined = not checked yet
 }

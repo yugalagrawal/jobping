@@ -4,8 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Opt } from "@/lib/cities";
 
 /** Dropdown multi-select with search. Options wrap on small screens instead of being cut off. */
-export function MultiSelect({ value, onChange, options, placeholder, label, max = 15, allowCustom = false, enterContinues = false, customWord = "own" }: {
+export function MultiSelect({ value, onChange, options, placeholder, label, max = 15, allowCustom = false, enterContinues = false, customWord = "own", typeToSearch = false }: {
   value: string[]; onChange: (v: string[]) => void; options: Opt[]; placeholder: string; label: string; max?: number; allowCustom?: boolean; enterContinues?: boolean; customWord?: string;
+  /** When true the list stays hidden until the user types, and a Done button sits in the field row. */
+  typeToSearch?: boolean;
 }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
@@ -18,6 +20,7 @@ export function MultiSelect({ value, onChange, options, placeholder, label, max 
     const m = options.filter((o) => !q || o.label.toLowerCase().includes(q) || o.group.toLowerCase().includes(q));
     return m.sort((a, b) => Number(!!q && b.label.toLowerCase().startsWith(q)) - Number(!!q && a.label.toLowerCase().startsWith(q)));
   }, [options, q]);
+  const showList = open && (!typeToSearch || q.length > 0);
   const canAddOwn = allowCustom && q.length >= 2 && shown.length === 0 && !has(text.trim()); // only when nothing in the list fits
 
   useEffect(() => {
@@ -61,12 +64,16 @@ export function MultiSelect({ value, onChange, options, placeholder, label, max 
             else if (e.key === "Escape") setOpen(false);
             else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
           }}
-          role="combobox" aria-controls={listId} aria-expanded={open} aria-autocomplete="list" aria-label={label}
+          role="combobox" aria-controls={listId} aria-expanded={showList} aria-autocomplete="list" aria-label={label}
         />
-        <ChevronDown size={18} className={`ml-auto shrink-0 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        {typeToSearch ? (
+          showList && <button type="button" className="btn btn-primary btn-sm ml-auto shrink-0" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setOpen(false); inputRef.current?.blur(); }}>Done</button>
+        ) : (
+          <ChevronDown size={18} className={`ml-auto shrink-0 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        )}
       </div>
 
-      {open && (
+      {showList && (
         <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow)]">
           <ul id={listId} role="listbox" aria-multiselectable className="max-h-72 overflow-y-auto overscroll-contain py-1">
             {shown.map((r) => {

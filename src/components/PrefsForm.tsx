@@ -6,9 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import { LEVEL_LABEL, levelsForYears } from "@/lib/jobs/match";
 import { SOURCES } from "@/lib/sources";
 import { TitlePicker } from "./TitlePicker";
-import { TagInput } from "./TagInput";
+import { NumberField } from "./NumberField";
 import { MultiSelect } from "./MultiSelect";
-import { CITY_OPTIONS } from "@/lib/cities";
+import { CityChips } from "./CityChips";
 import { TECH_OPTIONS } from "@/lib/jobs/tech";
 
 export interface PrefsValue {
@@ -19,7 +19,6 @@ export interface PrefsValue {
 
 const MODES = [["remote", "🏠", "Remote", "From anywhere"], ["hybrid", "🔀", "Hybrid", "Some office days"], ["onsite", "🏢", "On-site", "In the office"]] as const;
 const COMPANY_TYPES = [["startup", "🚀 Startups"], ["scaleup", "📈 Scale-ups"], ["mnc", "🌐 MNCs"], ["enterprise", "🏢 Indian enterprises"]] as const;
-const COMPANY_SIZES = [["<100", "Under 100"], ["100-500", "100–500"], ["500-5k", "500–5,000"], ["5k+", "5,000+"]] as const;
 const TECH_OPTS = TECH_OPTIONS.map((label) => ({ label, group: "Tech" }));
 
 function Card({ emoji, title, hint, children }: { emoji: string; title: string; hint?: string; children: React.ReactNode }) {
@@ -38,7 +37,7 @@ function Stepper({ label, value, max, onChange }: { label: string; value: number
   return (
     <div className="flex items-center gap-3">
       <button type="button" aria-label={`${label}: one less`} disabled={value <= 0} onClick={() => onChange(Math.max(0, value - 1))} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface hover:border-brand/50 disabled:opacity-40"><Minus size={18} /></button>
-      <div className="min-w-16 text-center"><p className="text-3xl font-extrabold tabular-nums">{value}</p><p className="text-xs text-ink-3">{label.toLowerCase()}</p></div>
+      <div className="min-w-16 text-center"><NumberField label={label} value={value} max={max} onChange={onChange} className="w-16 text-3xl font-extrabold" /><p className="text-xs text-ink-3">{label.toLowerCase()}</p></div>
       <button type="button" aria-label={`${label}: one more`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface hover:border-brand/50 disabled:opacity-40"><Plus size={18} /></button>
     </div>
   );
@@ -52,7 +51,7 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
   const [error, setError] = useState("");
   const [justSaved, setJustSaved] = useState(false);
   const set = <K extends keyof PrefsValue>(k: K, val: PrefsValue[K]) => { setV((p) => ({ ...p, [k]: val })); setJustSaved(false); setError(""); };
-  const toggle = (k: "work_modes" | "sources" | "company_types" | "company_sizes", id: string) => set(k, v[k].includes(id) ? v[k].filter((x) => x !== id) : [...v[k], id]);
+  const toggle = (k: "work_modes" | "company_types", id: string) => set(k, v[k].includes(id) ? v[k].filter((x) => x !== id) : [...v[k], id]);
   const dirty = useMemo(() => JSON.stringify(v) !== JSON.stringify(saved), [v, saved]);
   const needsPlace = v.work_modes.includes("hybrid") || v.work_modes.includes("onsite");
   const years = v.experience_years ?? 0;
@@ -61,19 +60,17 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
     if (v.titles.length === 0) return setError("Add at least one job title.");
     if (v.work_modes.length === 0) return setError("Pick at least one way of working.");
     if (needsPlace && v.locations.length === 0) return setError("Add a city for hybrid or on-site jobs.");
-    if (v.sources.length === 0) return setError("Pick at least one place to search.");
     setBusy(true);
     const { error } = await createClient().from("preferences").upsert({
       user_id: userId, titles: v.titles, exclude_keywords: v.exclude_keywords, locations: v.locations, work_modes: v.work_modes,
       experience_years: v.experience_years, experience_months: v.experience_months,
       levels: levelsForYears(v.experience_years == null ? null : v.experience_years + v.experience_months / 12),
       company_types: v.company_types, company_sizes: v.company_sizes, tech_stack: v.tech_stack, min_salary: v.min_salary || null, salary_currency: v.salary_currency,
-      sources: v.sources, updated_at: new Date().toISOString(),
+      sources: SOURCES.map((s) => s.id), updated_at: new Date().toISOString(),
     });
     setBusy(false);
     if (error) return setError("Couldn't save. Please try again.");
     setSaved(v); setJustSaved(true); router.refresh();
-    setTimeout(() => setJustSaved(false), 2500);
   }
 
   return (
@@ -97,7 +94,7 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
         {needsPlace && (
           <div className="space-y-2">
             <p className="label">Which cities?</p>
-            <MultiSelect allowCustom customWord="city" label="Cities" options={CITY_OPTIONS} value={v.locations} onChange={(x) => set("locations", x)} placeholder="Search cities, or pick India or Global" />
+            <CityChips value={v.locations} onChange={(x) => set("locations", x)} />
           </div>
         )}
         {v.work_modes.includes("remote") && <p className="hint">Remote jobs are limited to roles open to people in India or worldwide.</p>}
@@ -112,55 +109,43 @@ export function PrefsForm({ userId, initial }: { userId: string; initial: PrefsV
       </Card>
 
       <Card emoji="🧑‍💻" title="Tech stack" hint="Optional. We keep jobs that use any of these, and jobs that don't say which tech they use.">
-        <MultiSelect allowCustom label="Tech stack" options={TECH_OPTS} value={v.tech_stack} onChange={(x) => set("tech_stack", x)} placeholder="Search tech, like Python or React" />
+        <MultiSelect allowCustom typeToSearch label="Tech stack" options={TECH_OPTS} value={v.tech_stack} onChange={(x) => set("tech_stack", x)} placeholder="Search tech, like Python or React" />
       </Card>
 
       <Card emoji="🏢" title="Kind of company" hint="Optional. Leave empty to see everything.">
         <div>
-          <p className="label mb-2">Type</p>
           <div className="flex flex-wrap gap-2">{COMPANY_TYPES.map(([id, label]) => <button key={id} type="button" className="chip" data-on={v.company_types.includes(id)} onClick={() => toggle("company_types", id)}>{label}</button>)}</div>
         </div>
-        <div>
-          <p className="label mb-2">Team size</p>
-          <div className="flex flex-wrap gap-2">{COMPANY_SIZES.map(([id, label]) => <button key={id} type="button" className="chip" data-on={v.company_sizes.includes(id)} onClick={() => toggle("company_sizes", id)}>{label}</button>)}</div>
-        </div>
       </Card>
 
-      <Card emoji="🚫" title="Words to skip" hint="Jobs with these words in the title are hidden.">
-        <TagInput value={v.exclude_keywords} onChange={(x) => set("exclude_keywords", x)} placeholder="e.g. intern, analyst" />
-      </Card>
-
-      <Card emoji="🔎" title="Where we look" hint="We check these every day. Turn off any you don't want.">
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
-          {SOURCES.map((s) => {
-            const on = v.sources.includes(s.id);
-            return (
-              <li key={s.id}>
-                <label className="flex cursor-pointer items-center gap-3.5 bg-surface p-3.5 hover:bg-surface-2/60">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.logo} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md object-contain" />
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{s.name}</span></span>
-                  <input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={on} onChange={() => toggle("sources", s.id)} />
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-
-      <Card emoji="💰" title="Expected salary" hint="Optional. Most listings don't show pay yet, so this doesn't filter jobs for now.">
-        <div className="flex gap-2">
-          <select className="input !w-28" value={v.salary_currency} onChange={(e) => set("salary_currency", e.target.value)} aria-label="Currency">{["INR", "USD", "EUR", "GBP"].map((c) => <option key={c}>{c}</option>)}</select>
-          <input className="input" type="number" min={0} inputMode="numeric" placeholder={v.salary_currency === "INR" ? "Yearly, e.g. 4000000" : "Yearly, e.g. 60000"} value={v.min_salary ?? ""} onChange={(e) => set("min_salary", e.target.value ? Number(e.target.value) : null)} />
+      <Card emoji="🔎" title="Where we look" hint="We check all of these every day.">
+        <div className="flex flex-wrap gap-2">
+          {SOURCES.map((s) => (
+            <span key={s.id} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 py-1.5 pl-2 pr-3.5 text-sm font-semibold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.logo} alt="" width={20} height={20} className="h-5 w-5 rounded-sm object-contain" />
+              {s.name}
+            </span>
+          ))}
         </div>
       </Card>
 
       {/* Appears only when something changed, and stays in reach on phones */}
-      {(dirty || justSaved || error) && (
+      {(dirty || error) && !justSaved && (
         <div className="fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-line bg-surface p-3 shadow-[var(--shadow)] sm:bottom-5">
-          <p role="status" className={`min-w-0 flex-1 truncate pl-2 text-[15px] font-semibold ${error ? "text-bad" : justSaved ? "text-ok" : "text-ink-2"}`}>{error || (justSaved ? "✓ Saved" : "You have unsaved changes")}</p>
+          <p role="status" className={`min-w-0 flex-1 pl-2 text-[15px] leading-snug font-semibold ${error ? "text-bad" : justSaved ? "text-ok" : "text-ink-2"}`}>{error || (justSaved ? "✓ Your Jobping filters have been updated. They will reflect from tomorrow's email." : "You have unsaved changes")}</p>
           {dirty && !justSaved && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setV(saved); setError(""); }} disabled={busy}>Discard</button>}
           {dirty && !justSaved && <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>}
+        </div>
+      )}
+      {justSaved && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setJustSaved(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Filters updated" className="w-full max-w-sm rounded-3xl bg-surface p-7 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-ok-soft text-ok"><Check size={34} strokeWidth={3} /></span>
+            <h3 className="mt-4 text-xl font-extrabold tracking-tight">Your Jobping filters have been updated</h3>
+            <p className="mt-1.5 text-ink-2">They will reflect from tomorrow&apos;s email.</p>
+            <button type="button" autoFocus className="btn btn-primary mt-5 w-full" onClick={() => setJustSaved(false)}>Got it</button>
+          </div>
         </div>
       )}
     </div>

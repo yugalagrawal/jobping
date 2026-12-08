@@ -1,5 +1,5 @@
 "use client";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canonicalTitle, searchTitles } from "@/lib/titles";
 
@@ -19,6 +19,7 @@ export function TitlePicker({ value, onChange, placeholder = "Search job titles,
   const results = useMemo(() => searchTitles(text), [text]);
   const typed = text.trim();
   const known = typed ? canonicalTitle(typed) : null;
+  const showList = open && (typed.length > 0 || confirm !== null); // the list only appears once they start typing
   const canAddOwn = typed.length >= 2 && !known && !results.some((r) => r.title.toLowerCase() === typed.toLowerCase());
 
   useEffect(() => {
@@ -63,12 +64,14 @@ export function TitlePicker({ value, onChange, placeholder = "Search job titles,
             else if (e.key === "Escape") { setOpen(false); setConfirm(null); }
             else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
           }}
-          role="combobox" aria-controls="title-options" aria-expanded={open} aria-autocomplete="list" aria-label="Job titles"
+          role="combobox" aria-controls="title-options" aria-expanded={showList} aria-autocomplete="list" aria-label="Job titles"
         />
-        <ChevronDown size={18} className={`ml-auto shrink-0 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        {showList && (
+          <button type="button" className="btn btn-primary btn-sm ml-auto shrink-0" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setOpen(false); setConfirm(null); inputRef.current?.blur(); }}>Done</button>
+        )}
       </div>
 
-      {open && (
+      {showList && (
         <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow)]">
           {confirm ? (
             <div className="space-y-3 p-4">
