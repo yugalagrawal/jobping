@@ -40,7 +40,9 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
-      - run: npx tsx scripts/digest.mts ${{ inputs.all && '--all' || '' }}
+      - name: Send the daily emails
+        if: inputs.test_email == ''   # a test-email run sends only the test email
+        run: npx tsx scripts/digest.mts ${{ inputs.all && '--all' || '' }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
