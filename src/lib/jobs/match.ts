@@ -21,6 +21,7 @@ const SYNONYMS: [RegExp, string][] = [
   [/\bpm\b/, "product manager"],
   [/\bapm\b/, "associate product manager"],
   [/\bsde\b|\bswe\b/, "software engineer"],
+  [/\bsoftware development engineer\b|\bsoftware developer\b/, "software engineer"],
   [/\bsr\b/, "senior"],
   [/\bjr\b/, "junior"],
   [/\bux\b/, "user experience"],
@@ -77,12 +78,27 @@ export function tooSenior(jobTitle: string, years: number | null): boolean {
   return false;
 }
 
+/** Title words that mean a different job from the one asked for (e.g. "Software Engineer in Test" is not "Software Engineer"). */
+const OTHER_FUNCTION = /\b(test|testing|sdet|qa|quality assurance|recruiter|recruiting|sales|support)\b/;
+const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A wanted title matches when its words appear next to each other, in order, as whole words: "Product Manager"
+ * finds "Senior Product Manager, Growth" but not "Product Marketing Manager", "Product Design Manager" or
+ * "Production Manager". A plural is fine ("engineers"). A job that names a different function (test, sales, support)
+ * the person did not ask for is skipped.
+ */
 function titleMatches(jobTitle: string, wanted: string[]): boolean {
   if (wanted.length === 0) return true;
   const t = expand(jobTitle);
   return wanted.some((w) => {
-    const words = expand(w).split(" ").filter((x) => x.length > 1).map((x) => (x.length > 3 && x.endsWith("s") && !x.endsWith("ss") ? x.slice(0, -1) : x)); // "engineers" finds "engineer"
-    return words.length > 0 && words.every((word) => t.includes(word));
+    const words = expand(w).split(" ").filter((x) => x.length > 1).map((x) => (x.length > 3 && x.endsWith("s") && !x.endsWith("ss") ? x.slice(0, -1) : x));
+    if (!words.length) return false;
+    const phrase = new RegExp(`(?<![a-z0-9])${words.map((x) => `${escRe(x)}(?:s|es)?`).join("\\s+")}(?![a-z0-9])`);
+    if (!phrase.test(t)) return false;
+    const asked = expand(w);
+    const other = t.match(OTHER_FUNCTION);
+    return !(other && !new RegExp(`\\b${escRe(other[1])}\\b`).test(asked));
   });
 }
 
