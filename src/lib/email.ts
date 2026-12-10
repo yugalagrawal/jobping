@@ -136,7 +136,7 @@ export function digestEmail(opts: { name: string; jobs: Job[]; nearby?: Job[]; s
   const m = nearby.length;
   const plural = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const shown = n ? jobs : nearby;
-  const subject = n ? `${plural(n, "new " + searchLabel + " job")} for you today` : `0 exact ${searchLabel} matches today, ${plural(m, "nearby job")} to look at`;
+  const subject = n ? `${plural(n, "new " + searchLabel + " job")} for you today` : "Not an exact match, but you can check it out also";
   const heading = n ? `Hi ${esc(first)}, ${plural(n, "new job")} for you` : `Hi ${esc(first)}, 0 exact matches today`;
   const intro = n
     ? `Matched to your search for <b>${esc(searchLabel)}</b>.`
