@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { keysOf } from "./digest.ts";
 import { digestEmail, emailConfigured, sendEmail, unsubscribeUrl } from "./email.ts";
 import { logEmail, newEmailId, withOpenPixel } from "./email-log.ts";
 import { fetchAll } from "./jobs/fetchers.ts";
@@ -7,12 +8,11 @@ import { selectJobs } from "./jobs/select.ts";
 import { FREE_SOURCE_IDS } from "./sources.ts";
 
 const COOLDOWN_MS = 60 * 60_000; // one instant search per hour
-const LIMIT = { free: 25, premium: 40 } as const;
 
 export interface FoundJob { id: string; title: string; company: string; location: string; url: string; source: string; tags: string[]; minYears: number | null }
 export type SearchResult =
   | { error: string; status: number }
-  | { found: number; scanned: number; jobs: FoundJob[]; emailed: boolean };
+  | { found: number; nearbyFound: number; scanned: number; jobs: FoundJob[]; emailed: boolean };
 
 /**
  * Runs one person's search right now: finds their current matches, remembers them (so the daily email
@@ -43,9 +43,10 @@ export async function searchNow(
   const scanned = jobs.length;
   void stats;
   if (opts.force) await admin.from("matches").delete().eq("user_id", uid).eq("status", "new"); // start from a clean list
-  const { data: seen } = await admin.from("matches").select("job_id").eq("user_id", uid);
+  const { data: seen } = await admin.from("matches").select("job_id, jobs(company, title)").eq("user_id", uid);
   const seenIds = new Set((seen ?? []).map((m: { job_id: string }) => m.job_id));
-  const fresh = await selectJobs(jobs, p, { limit: LIMIT[plan], seen: seenIds });
+  const { exact, nearby } = await selectJobs(jobs, p, { seen: seenIds, seenKeys: keysOf(seen) });
+  const fresh = exact.length ? exact : nearby; // 0 exact matches: up to 3 nearby jobs instead
 
   // Email them first, so we only mark them "emailed" when that really happened.
   let emailed = false;
@@ -53,7 +54,7 @@ export async function searchNow(
     const logId = newEmailId();
     try {
       const unsub = unsubscribeUrl(opts.siteUrl, uid);
-      const mail = digestEmail({ name: profile?.full_name ?? "", jobs: fresh, siteUrl: opts.siteUrl, unsubscribe: unsub, searchLabel: (prefs.titles as string[]).slice(0, 2).join(" / ") });
+      const mail = digestEmail({ name: profile?.full_name ?? "", jobs: exact, nearby, siteUrl: opts.siteUrl, unsubscribe: unsub, searchLabel: (prefs.titles as string[]).slice(0, 2).join(" / ") });
       await sendEmail({ to: userEmail, ...mail, html: withOpenPixel(mail.html, opts.siteUrl, logId), unsubscribeUrl: unsub });
       emailed = true;
       await logEmail(admin, { id: logId, userId: uid, kind: "first", status: "sent", jobs: fresh.length });
@@ -75,7 +76,7 @@ export async function searchNow(
   }
 
   return {
-    found: fresh.length, scanned, emailed,
+    found: exact.length, nearbyFound: exact.length ? 0 : nearby.length, scanned, emailed,
     jobs: fresh.map((j) => ({ id: j.id, title: j.title, company: j.company, location: j.location, url: j.url, source: j.source, tags: j.tags ?? [], minYears: j.minYears ?? null })),
   };
 }

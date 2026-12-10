@@ -7,7 +7,9 @@ import { FREE_SOURCE_IDS } from "./sources.ts";
 import { logEmail, newEmailId, withOpenPixel } from "./email-log.ts";
 import { digestEmail, emailConfigured, emailProvider, quietEmail, sendEmail, unsubscribeUrl } from "./email.ts";
 
-const LIMIT = { free: 25, premium: 40 } as const;
+/** company|title of jobs already sent, so the same role in another city is not sent again. */
+export const keysOf = (rows: unknown): Set<string> =>
+  new Set(((rows ?? []) as { jobs: { company: string; title: string } | { company: string; title: string }[] | null }[]).flatMap((m) => [m.jobs].flat().flatMap((j) => (j ? [`${j.company}|${j.title}`.toLowerCase()] : []))));
 type PrefsRow = Prefs & { user_id: string; delivery_hour: number; email_digest: boolean; last_digest_on: string | null; nudges_sent: number | null; last_nudge_on: string | null };
 type Row = PrefsRow & { email: string | null; name: string; plan: "free" | "premium"; onboarded: boolean; verified: boolean; joinedAt: number };
 
@@ -108,37 +110,39 @@ for (const r of rows) {
     continue;
   }
 
-  const { data: seen } = await db.from("matches").select("job_id").eq("user_id", r.user_id);
+  const { data: seen } = await db.from("matches").select("job_id, jobs(company, title)").eq("user_id", r.user_id);
   const seenIds = new Set((seen ?? []).map((m) => m.job_id));
-  const fresh = await selectJobs(jobs, r, { limit: LIMIT[r.plan], seen: seenIds });
+  const seenKeys = keysOf(seen);
+  const { exact: fresh, nearby } = await selectJobs(jobs, r, { seen: seenIds, seenKeys });
+  const shown = fresh.length ? fresh : nearby; // 0 exact matches: up to 3 nearby jobs instead
   // The last few jobs from earlier emails, shown at the bottom of today's email (taken before today's matches are recorded).
   const { data: pastRows } = await db.from("matches").select("jobs(title, company, location, url)").eq("user_id", r.user_id).neq("status", "dismissed").order("created_at", { ascending: false }).limit(5);
   const past = ((pastRows ?? []) as unknown as { jobs: { title: string; company: string; location: string | null; url: string } | null }[]).flatMap((m) => (m.jobs ? [m.jobs] : []));
-  console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new${fresh.length ? "" : " (sending the 'nothing new today' email)"}`);
+  console.log(`user ${r.user_id.slice(0, 8)}: ${fresh.length} new${fresh.length ? "" : nearby.length ? `, 0 exact (sending ${nearby.length} nearby)` : " (sending the 'nothing new today' email)"}`);
   if (dry || !configured || !r.email) continue; // not recorded, so they are sent once email works
 
   const unsub = unsubscribeUrl(SITE, r.user_id);
   const label = r.titles.slice(0, 2).join(" / ") || "matching";
-  const mail = fresh.length
-    ? digestEmail({ name: r.name, jobs: fresh, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, skillsHint: !r.tech_stack?.length, past })
+  const mail = shown.length
+    ? digestEmail({ name: r.name, jobs: fresh, nearby, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, skillsHint: !r.tech_stack?.length, past })
     : quietEmail({ name: r.name, siteUrl: SITE, unsubscribe: unsub, searchLabel: label, past });
   const logId = newEmailId();
   try {
     await sendEmail({ to: r.email, ...mail, html: withOpenPixel(mail.html, SITE, logId), unsubscribeUrl: unsub });
-    await logEmail(db, { id: logId, userId: r.user_id, kind: fresh.length ? "digest" : "quiet", status: "sent", jobs: fresh.length });
+    await logEmail(db, { id: logId, userId: r.user_id, kind: shown.length ? "digest" : "quiet", status: "sent", jobs: shown.length });
   } catch (e) {
     failed++;
-    await logEmail(db, { id: logId, userId: r.user_id, kind: fresh.length ? "digest" : "quiet", status: "failed", error: (e as Error).message, jobs: fresh.length });
+    await logEmail(db, { id: logId, userId: r.user_id, kind: shown.length ? "digest" : "quiet", status: "failed", error: (e as Error).message, jobs: shown.length });
     console.error(`email failed for ${r.user_id.slice(0, 8)}:`, (e as Error).message);
     if (isLimit(e)) { console.error("Email provider limit reached: stopping this run, will retry next run."); break; }
     continue; // not recorded, so the next run tries again
   }
-  if (fresh.length) {
+  if (shown.length) {
     await db.from("jobs").upsert(
-      fresh.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, tags: j.tags ?? [], min_years: j.minYears ?? null, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
+      shown.map((j) => ({ id: j.id, source: j.source, company: j.company, title: j.title, location: j.location, url: j.url, remote: j.remote, tags: j.tags ?? [], min_years: j.minYears ?? null, posted_at: j.postedAt ? new Date(j.postedAt).toISOString() : null })),
       { onConflict: "id" },
     );
-    await db.from("matches").upsert(fresh.map((j) => ({ user_id: r.user_id, job_id: j.id, notified_at: new Date().toISOString() })), { onConflict: "user_id,job_id", ignoreDuplicates: true });
+    await db.from("matches").upsert(shown.map((j) => ({ user_id: r.user_id, job_id: j.id, notified_at: new Date().toISOString() })), { onConflict: "user_id,job_id", ignoreDuplicates: true });
   }
   await db.from("preferences").update({ last_digest_on: today }).eq("user_id", r.user_id);
   sent++;

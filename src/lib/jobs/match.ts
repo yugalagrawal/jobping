@@ -1,5 +1,6 @@
 import type { Job } from "./types";
 import { findCompany } from "../../data/companies.ts";
+import { titleYears } from "./years.ts";
 
 export interface Prefs {
   titles: string[];
@@ -40,13 +41,41 @@ const SYNONYMS: [RegExp, string][] = [
 ];
 const expand = (s: string) => SYNONYMS.reduce((acc, [re, to]) => acc.replace(re, to), norm(s));
 
-const LEVEL_RULES: Record<string, RegExp> = {
-  junior: /\b(junior|jr|associate|entry|graduate|intern|trainee|fresher)\b/,
-  mid: /\b(ii|2|mid|intermediate)\b/,
-  senior: /\b(senior|sr|iii|3)\b/,
-  lead: /\b(lead|principal|staff|group|manager of)\b/,
-  executive: /\b(head|director|vp|vice president|chief|cxo)\b/,
-};
+/** Seniority words, lowest to highest. A title takes the HIGHEST one it contains ("Principal/Senior" is lead, "Associate Director" is executive). */
+const RANK_RULES: [number, RegExp][] = [
+  [4, /\b(head|director|vp|avp|vice president|chief|cxo|president)\b/],
+  [3, /\b(lead|principal|staff|distinguished|architect|fellow|iv|v|manager of|group|engineering manager|software development manager|software engineering manager|manager software engineering|manager engineering)\b/],
+  [2, /\b(senior|sr|iii|3)\b/],
+  [1, /\b(ii|2|mid|intermediate)\b/],
+  [0, /\b(junior|jr|associate|entry|graduate|intern|trainee|fresher)\b/],
+];
+export const RANK_LEVEL = ["junior", "mid", "senior", "lead", "executive"];
+
+/** 0 junior, 1 mid, 2 senior, 3 lead, 4 executive. A title with no seniority word counts as mid. */
+export function titleRank(jobTitle: string): number {
+  const t = norm(jobTitle).replace(/\b(?:member of )?(?:technical|tech) staff\b/g, "mts"); // "Member of Technical Staff" is not "Staff"
+  const hits = RANK_RULES.filter(([, re]) => re.test(t)).map(([r]) => r);
+  if (!hits.length) return 1;
+  const top = Math.max(...hits);
+  return top;
+}
+
+/** Highest title seniority worth showing for this much experience. No stretch above the person's own band. */
+export function maxRankForYears(years: number | null): number {
+  if (years == null) return 4;
+  if (years < 2) return 1;
+  if (years < 5) return 2;
+  if (years < 12) return 3;
+  return 4;
+}
+
+/** True when the title is clearly above the person: too senior a word, or "II/2/Mid" for someone under 1.5 years. */
+export function tooSenior(jobTitle: string, years: number | null): boolean {
+  if (years == null) return false;
+  if (titleRank(jobTitle) > maxRankForYears(years)) return true;
+  if (years < 1.5 && /\b(ii|2|intermediate|mid)\b/.test(norm(jobTitle)) && !/\b(junior|jr|associate|entry|graduate|intern|trainee|fresher)\b/.test(norm(jobTitle))) return true;
+  return false;
+}
 
 function titleMatches(jobTitle: string, wanted: string[]): boolean {
   if (wanted.length === 0) return true;
@@ -59,11 +88,7 @@ function titleMatches(jobTitle: string, wanted: string[]): boolean {
 
 function levelMatches(jobTitle: string, levels: string[]): boolean {
   if (levels.length === 0) return true;
-  const t = norm(jobTitle);
-  const detected = Object.entries(LEVEL_RULES).filter(([, re]) => re.test(t)).map(([k]) => k);
-  // A title with no seniority marker is treated as mid-level.
-  const effective = detected.length ? detected : ["mid"];
-  return levels.some((l) => effective.includes(l));
+  return levels.includes(RANK_LEVEL[titleRank(jobTitle)]);
 }
 
 /** What a chosen place should also find: "Delhi NCR" includes Gurgaon and Noida; spelling variants are the same city. */
@@ -102,7 +127,10 @@ function locationMatches(job: Job, prefs: Prefs): boolean {
 export function jobMatches(job: Job, prefs: Prefs): boolean {
   if (!prefs.sources.includes(job.source)) return false;
   if (!titleMatches(job.title, prefs.titles)) return false;
-  if (!levelMatches(job.title, prefs.levels)) return false;
+  const years = userYears(prefs);
+  // When experience is known, it decides the levels (stored levels can be stale) and a title above it is never shown.
+  if (tooSenior(job.title, years)) return false;
+  if (!levelMatches(job.title, prefs.levels.length || years == null ? prefs.levels : levelsForYears(years))) return false;
   // Company filters only apply to companies we know about; unknown companies are never hidden by them.
   const co = findCompany(job.company);
   if (co) {
@@ -152,8 +180,10 @@ export function userYears(p: Pick<Prefs, "experience_years" | "experience_months
  * 3.5 years allows jobs asking up to 4. 4 years 1 month allows up to 5. Jobs that state no years stay.
  */
 export function yearsOk(job: Job, years: number | null): boolean {
-  if (years == null || job.minYears == null) return true;
-  return job.minYears <= Math.ceil(years - 1e-9);
+  if (years == null) return true;
+  const asked = Math.max(job.minYears ?? 0, titleYears(job.title));
+  if (!asked) return true;
+  return asked <= Math.ceil(years - 1e-9);
 }
 
 /** Closely related job titles, used only to fill the list when the exact titles return too few jobs. */

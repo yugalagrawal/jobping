@@ -24,8 +24,8 @@ It is a real product with real users, built end to end as a solo PM-who-codes pr
 
 - **Conversational onboarding.** A short, chat-like flow (name, titles, where, experience in years and months, email time). Nothing to read, defaults everywhere.
 - **Daily email at your hour.** Pick 8 AM or any hour (IST). Mail goes out only when there are new matches. One-click unsubscribe.
-- **Instant first results.** Finishing onboarding runs your search immediately and emails the first 25 matches, so day one is never empty.
-- **Honest matching.** Titles understand short forms (PM, SDE, SSE, TPM). Jobs are filtered by the years of experience **written in the job description**: a "7+ years" role is not shown to someone with 4. Too few results? It widens in steps (neighbouring seniority, related titles, other big cities) and always fills up to 25.
+- **Instant first results.** Finishing onboarding runs your search immediately and emails your matches (up to 100), so day one is never empty.
+- **Honest matching.** Titles understand short forms (PM, SDE, SSE, TPM). Jobs are filtered by the years of experience **written in the job description**: a "7+ years" role is not shown to someone with 4. You get every job that fits all your settings, up to 100, and the list is never padded with weaker ones. If nothing matches exactly, the email says **0 exact matches** and shows at most 3 nearby jobs that may not match your title exactly. Roles far above your experience or level are never shown.
 - **A dashboard that stays tidy.** Matches show the date you received them, sort newest or oldest first, and a **Not for me** tab keeps hidden jobs one tap from coming back. Skill and tech-stack filters sharpen results.
 - **One-tap portal searches.** For LinkedIn, Naukri, Indeed, Foundit, Glassdoor, Google Jobs, Wellfound and Instahyre, a button opens each with your search already filled in.
 - **Top 100 companies.** A filterable, weekly-refreshed list of strong employers in India and worldwide, with live open-role counts.
@@ -38,14 +38,14 @@ flowchart LR
   A[Company career pages<br/>Greenhouse · Lever · Ashby · SmartRecruiters] --> D
   B[Remote boards<br/>Remotive · RemoteOK · We Work Remotely<br/>Himalayas · Working Nomads · Jobicy · Jobspresso] --> D
   D[Fetch ~12,000 jobs<br/>once per run] --> E[Match engine<br/>title · level · location · company · years]
-  E --> F[Rank + fill to 25]
+  E --> F[Rank, up to 100 exact]
   F --> G[(Supabase<br/>matches)]
   F --> H[Email via SMTP]
 ```
 
 1. **Fetch.** A scheduled GitHub Actions job pulls every source once per run (about 12,000 open jobs in a few seconds). A failing source never breaks the others.
 2. **Match.** `src/lib/jobs/match.ts` checks title (with synonyms and plurals), seniority, work mode, location and company filters. Descriptions are read for the experience a role asks for.
-3. **Select.** `src/lib/jobs/select.ts` ranks by relevance and freshness, drops near-duplicates, and widens the net in tiers until there are 25.
+3. **Select.** `src/lib/jobs/select.ts` ranks by relevance and freshness, drops near-duplicates, and returns up to 100 exact matches. Only when there are none does it look wider (neighbouring level, related titles, other cities) for at most 3 nearby jobs.
 4. **Deliver.** `scripts/digest.mts` runs hourly and emails each person at 9 AM IST. Matches are saved only after the email succeeds, so nobody misses a job or gets one twice.
 
 ## Stack

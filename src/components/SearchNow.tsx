@@ -14,7 +14,7 @@ export function SearchNow({ primary }: { primary?: boolean }) {
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setMsg(body.error ?? "Search failed. Try again.");
-    setMsg(body.found ? `Found ${body.found} new job${body.found === 1 ? "" : "s"}.` : "No new matches right now. We'll keep checking every morning.");
+    setMsg(body.found ? `Found ${body.found} new job${body.found === 1 ? "" : "s"}.` : body.nearbyFound ? `0 exact matches. Added ${body.nearbyFound} nearby job${body.nearbyFound === 1 ? "" : "s"} that may not match your title exactly.` : "No new matches right now. We'll keep checking every morning.");
     router.refresh();
   }
   return (

@@ -31,3 +31,10 @@ export function extractMinYears(text: string | undefined | null): number | null 
   }
   return best;
 }
+
+/** Years written in a job TITLE, e.g. "Backend Engineer (7+ yrs)" or "Engineer - 5 years". 0 if none. */
+export function titleYears(title: string): number {
+  const m = title.match(/(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?(?:years?|yrs?)\b/i);
+  const n = m ? Number(m[1]) : 0;
+  return n >= 1 && n <= 25 ? n : 0;
+}

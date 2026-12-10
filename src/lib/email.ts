@@ -104,17 +104,13 @@ function pastBlock(past: PastJob[], siteUrl: string) {
 
 const settingsLine = (siteUrl: string) => `<a href="${siteUrl}/settings" style="color:#4338ca">Edit my job alerts</a> · `;
 
-export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; unsubscribe: string; searchLabel: string; skillsHint?: boolean; past?: PastJob[] }) {
-  const { name, jobs, siteUrl, unsubscribe, searchLabel, skillsHint, past = [] } = opts;
-  const pb = pastBlock(past, siteUrl);
-  const first = name.trim().split(/\s+/)[0] || "there";
-  const n = jobs.length;
-  const subject = `${n} new ${searchLabel} job${n === 1 ? "" : "s"} for you today`;
-
-  const rows = jobs.map((j) => `
+/** One job row inside the email. `nearby` adds a small label so it is clear it may not match exactly. */
+function jobRow(j: Job, nearby: boolean) {
+  return `
     <tr><td style="padding:16px 0;border-top:1px solid #e7e4de">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         <td valign="top" style="padding-right:12px">
+          ${nearby ? `<div style="display:inline-block;background:#fff3d6;color:#8a5a00;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-bottom:6px">NEARBY, NOT AN EXACT MATCH</div>` : ""}
           <div style="font-size:17px;font-weight:700;line-height:1.3;color:#14161f">${esc(j.title)}</div>
           <div style="font-size:15px;color:#4a4f63;margin-top:2px">${esc(j.company)} · ${esc((j.location || "Remote").slice(0, 60))}</div>
           <div style="font-size:13px;color:#7b8096;margin-top:2px">${esc(SOURCE_LABEL[j.source] ?? j.source)}${j.minYears ? ` · ${j.minYears}+ yrs` : ""}</div>
@@ -124,15 +120,39 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
           <a href="${esc(j.url)}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:9px 14px;border-radius:9px">View &amp; apply</a>
         </td>
       </tr></table>
-    </td></tr>`).join("");
+    </td></tr>`;
+}
+
+/**
+ * The jobs email. With exact matches it lists them all. With none, it says "0 exact matches" and lists up to 3
+ * nearby jobs (pass them as `nearby`) that may not match the job title exactly.
+ */
+export function digestEmail(opts: { name: string; jobs: Job[]; nearby?: Job[]; siteUrl: string; unsubscribe: string; searchLabel: string; skillsHint?: boolean; past?: PastJob[] }) {
+  const { name, jobs, siteUrl, unsubscribe, searchLabel, skillsHint, past = [] } = opts;
+  const nearby = jobs.length ? [] : (opts.nearby ?? []);
+  const pb = pastBlock(past, siteUrl);
+  const first = name.trim().split(/\s+/)[0] || "there";
+  const n = jobs.length;
+  const m = nearby.length;
+  const plural = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  const shown = n ? jobs : nearby;
+  const subject = n ? `${plural(n, "new " + searchLabel + " job")} for you today` : `0 exact ${searchLabel} matches today, ${plural(m, "nearby job")} to look at`;
+  const heading = n ? `Hi ${esc(first)}, ${plural(n, "new job")} for you` : `Hi ${esc(first)}, 0 exact matches today`;
+  const intro = n
+    ? `Matched to your search for <b>${esc(searchLabel)}</b>.`
+    : `No new job matched your search for <b>${esc(searchLabel)}</b> exactly. Here ${m === 1 ? "is 1 nearby job" : `are ${m} nearby jobs`} that may not match your job title exactly, so read them before you apply.`;
+  const introText = n
+    ? `Hi ${first}, ${plural(n, "new job")} for you (${searchLabel}):`
+    : `Hi ${first}, 0 exact matches today for ${searchLabel}. ${m === 1 ? "1 nearby job" : `${m} nearby jobs`} that may not match your job title exactly:`;
+  const rows = shown.map((j) => jobRow(j, !n)).join("");
 
   const html = `<!doctype html><html><body style="margin:0;background:#fbfaf8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e7e4de;border-radius:16px">
   <tr><td style="padding:28px 28px 8px">
     <div style="font-size:15px;font-weight:700;color:#4338ca">JobPing</div>
-    <h1 style="font-size:22px;line-height:1.3;margin:10px 0 4px;color:#14161f">Hi ${esc(first)}, ${n} new job${n === 1 ? "" : "s"} for you</h1>
-    <p style="font-size:15px;color:#4a4f63;margin:0">Matched to your search for <b>${esc(searchLabel)}</b>.</p>
+    <h1 style="font-size:22px;line-height:1.3;margin:10px 0 4px;color:#14161f">${heading}</h1>
+    <p style="font-size:15px;line-height:1.55;color:#4a4f63;margin:0">${intro}</p>
   </td></tr>
   <tr><td style="padding:8px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>
   ${skillsHint ? `<tr><td style="padding:4px 28px 20px"><div style="background:#eef0ff;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;color:#34385a"><b>Want sharper matches?</b> Add your tech stack so you only see jobs that mention it.<br><a href="${siteUrl}/settings" style="display:inline-block;margin-top:8px;color:#4338ca;font-weight:700">Add my tech stack</a></div></td></tr>` : ""}
@@ -143,8 +163,8 @@ export function digestEmail(opts: { name: string; jobs: Job[]; siteUrl: string; 
   </table></td></tr></table></body></html>`;
 
   const text = [
-    `Hi ${first}, ${n} new job${n === 1 ? "" : "s"} for you (${searchLabel}):`, "",
-    ...jobs.map((j) => `${j.title}\n${j.company} · ${j.location || "Remote"}${j.tags?.length ? `\n${j.tags.slice(0, 6).join(", ")}` : ""}\n${j.url}\n`),
+    introText, "",
+    ...shown.map((j) => `${n ? "" : "[Nearby] "}${j.title}\n${j.company} · ${j.location || "Remote"}${j.tags?.length ? `\n${j.tags.slice(0, 6).join(", ")}` : ""}\n${j.url}\n`),
     ...(skillsHint ? [`Want sharper matches? Add your tech stack: ${siteUrl}/settings`, ""] : []),
     ...pb.text, "",
     `Edit my job alerts: ${siteUrl}/settings`,
